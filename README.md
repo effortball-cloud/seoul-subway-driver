@@ -1,12 +1,12 @@
 # 지하철 운전 시험판
 
-서울 2호선과 4호선을 기관사 자리에서 운전하는 웹 게임입니다. 설치 없이 폰과 PC 브라우저에서 열립니다.
+서울 2호선과 4호선, 경의중앙선(문산~용문)을 기관사 자리에서 운전하는 웹 게임입니다. 설치 없이 폰과 PC 브라우저에서 열립니다.
 
 **바로 하기: https://effortball-cloud.github.io/seoul-subway-driver/**
 
-A browser game where you drive Seoul Subway Line 2 and Line 4, built with three.js on real station distances and OpenStreetMap data. No install, no build step.
+A browser game where you drive Seoul Subway Line 2, Line 4 and the Gyeongui-Jungang Line, built with three.js on real station distances and OpenStreetMap data. No install, no build step.
 
-> 개인이 만든 비공식 게임입니다. 서울교통공사와 관계가 없습니다.
+> 개인이 만든 비공식 게임입니다. 서울교통공사, 한국철도공사와 관계가 없습니다.
 
 ## 조작
 
@@ -21,7 +21,9 @@ A browser game where you drive Seoul Subway Line 2 and Line 4, built with three.
 ## 실제 값과 어림
 
 - 실제 자료: 역 순서, 역간거리, 구간 소요시간, 선로 곡선, 터널 입구, 강, 도로, 건물이 앉은 자리
-- 어림: 층수 자료가 없는 건물의 높이, 건물 겉모습, 역 안 생김새, 나무와 차의 위치
+- 경의중앙선은 공개된 역간거리 자료를 구하지 못해 거리를 지도 선로로 쟀습니다. 소요시간과 최고 속도는 2·4호선 값에 맞춘 어림입니다
+- 고가, 땅 위, 지하 구간은 지도에 표시된 대로 나눴습니다. 경의중앙선은 실제처럼 왼쪽 선로로 달립니다
+- 어림: 땅과 산의 높이, 층수 자료가 없는 건물의 높이, 건물 겉모습, 역 안 생김새, 나무와 차의 위치
 - 지도에 건물이 비어 있는 골목은 낮은 집으로 채웠습니다. 실제 건물이 아닙니다
 - 넣지 않은 것: 기울기, 신호, 구간별 제한속도
 
@@ -45,6 +47,6 @@ python -m http.server 8841 --directory game
 |---|---|
 | 코드와 `game/img` 그림 | [MIT](LICENSE). 그림은 Z-Image로 생성 |
 | `game/geo` 지도 자료 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
-| `game/data.js` 역 자료 | 서울교통공사 공공데이터(서울 열린데이터광장 OA-12034, OA-22534), 이용허락범위 제한 없음 |
+| `game/data.js` 역 자료 | 서울 열린데이터광장 공공데이터(OA-12034, OA-22534, OA-21232), 이용허락범위 제한 없음. 경의중앙선 거리는 위 지도에서 잰 값(ODbL) |
 | `game/snd` 소리 | CC0 1.0. [만든 이 목록](game/snd/CREDITS.md) |
 | `game/vendor` three.js | [MIT](game/vendor/LICENSE) |

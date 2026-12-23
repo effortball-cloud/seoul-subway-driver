@@ -1,8 +1,9 @@
 # 노선별 역간거리·소요시간·좌표를 game/data.js 로 뽑는다.
 # 실행: python make_data.py
 import csv, json, math, pathlib
+import numpy as np
 
-SRC = pathlib.Path.home() / "데이터창고" / "국내공공" / "서울_지하철"  # 서울 열린데이터광장 OA-12034, OA-22534
+SRC = pathlib.Path.home() / "데이터창고" / "국내공공" / "서울_지하철"  # 서울 열린데이터광장 OA-12034, OA-22534, OA-21232
 OUT = pathlib.Path(__file__).parent / "game" / "data.js"
 RENAMED = {"당고개": "불암산"}  # 2024년 10월 역 이름 변경. 원본은 8월 자료
 ALIAS = {"서울역": "서울"}      # 좌표 파일에서 다르게 적힌 이름
@@ -57,11 +58,35 @@ def line(no, name, way, color, loop, count, total, up):
     print(name, n, "역", total / 1000, "km, 좌표 고침:", fixed)
     return {"id": int(no), "name": name, "way": way, "color": color, "loop": loop, "st": st}
 
+# 경의중앙선은 공식 역간거리 자료가 없어 지도 선로를 따라 잰 값이다(make_geo.py 가 다시 재서 맞는지 확인한다).
+# [역, 앞 역에서 온 거리(m), 자리]. 자리: 땅 = 땅 위, 고 = 고가나 다리 위, 지 = 지하
+KJ = """문산 0 땅|파주 4420 땅|월롱 2150 땅|금촌 4070 고|금릉 2110 땅|운정 3100 땅|야당 1470 땅|탄현 2110 땅|일산 1620 땅|풍산 1950 땅|백마 1720 땅|곡산 1530 땅|대곡 1700 땅
+능곡 1750 땅|행신 1410 땅|강매 930 땅|한국항공대 2540 땅|수색 3450 땅|디지털미디어시티 530 땅|가좌 1640 지|홍대입구 1630 지|서강대 970 지|공덕 1960 지|효창공원앞 990 지|용산 1570 땅|이촌 1850 땅
+서빙고 1410 땅|한남 2250 땅|옥수 1550 고|응봉 1750 땅|왕십리 1370 땅|청량리 2410 땅|회기 1390 땅|중랑 1770 고|상봉 820 땅|망우 700 땅|양원 1630 땅|구리 3240 땅|도농 1610 땅
+양정 3700 고|덕소 2420 땅|도심 1430 고|팔당 4150 땅|운길산 6420 고|양수 1950 땅|신원 4640 땅|국수 2970 땅|아신 4000 땅|오빈 2810 땅|양평 2280 땅|원덕 5810 땅|용문 4590 땅"""
+
+def measured():
+    with open(SRC / "OA-21232_서울시 역사마스터 정보.csv", encoding="cp949", newline="") as f:
+        pos = {r[1].split("(")[0]: (float(r[3]), float(r[4])) for r in csv.reader(f) if r[2] in ("경의중앙선", "경원선", "중앙선") or (r[1], r[2]) in (("용산", "경부선"), ("대곡", "일산선"))}
+    pos["한국항공대"] = pos["화전"]  # 옛 이름으로 들어 있다
+    raw = [x.split() for x in KJ.replace("\n", "|").split("|")]
+    done = [s for l in LINES for s in l["st"] if "dist" in s]
+    k = np.polyfit([s["dist"] for s in done], [s["time"] for s in done], 1)  # 소요시간 어림: 2·4호선 공식 시간이 거리에 따라 늘어나는 만큼
+    st = [{"name": n, "pos": pos[n]} | ({"up": 1} if z != "지" else {}) | ({"low": 1} if z == "땅" else {}) for n, _, z in raw]
+    for a, b, (_, d, _) in zip(st, st[1:], raw[1:]):
+        a |= {"dist": int(d), "time": round(float(np.polyval(k, int(d))) / 5) * 5}
+        assert km(a["pos"], b["pos"]) <= a["dist"] / 1000 * 1.15, a["name"]
+    assert len(st) == 52 and len({s["name"] for s in st}) == 52
+    print("경의중앙선", len(st), "역", sum(s.get("dist", 0) for s in st) / 1000, "km", sum(s.get("time", 0) for s in st) // 60, "분, 시간 어림식", k)
+    # left: 좌측통행(지도에서 반대 방향 선로가 전 구간 오른쪽에 있다). id 는 파일 이름용 번호
+    return {"id": 63, "mark": "중앙", "name": "경의중앙선", "way": "용문 방면", "color": "#77c4a3", "loop": False, "left": 1, "cars": 8, "st": st}
+
 LINES = [
     line("2", "2호선", "내선순환", "#00a84d", True, 43, 48800,
          ["한양대", "뚝섬", "성수", "건대입구", "구의", "강변", "잠실나루", "신대방", "구로디지털단지", "대림", "당산"]),
     line("4", "4호선", "남태령 방면", "#00a5de", False, 26, 31100,
          ["불암산", "상계", "노원", "창동", "동작"]),
 ]
-OUT.write_text("// make_data.py 가 만든 파일. 출처: 서울교통공사 역간거리 및 소요시간(2024-08-10), 1-8호선 역사 좌표(2025-08-14)\n"
+LINES.append(measured())
+OUT.write_text("// make_data.py 가 만든 파일. 출처: 서울교통공사 역간거리 및 소요시간(2024-08-10), 1-8호선 역사 좌표(2025-08-14), 서울시 역사마스터(OA-21232). 경의중앙선 거리는 © OpenStreetMap 선로를 잰 값이고 시간은 어림\n"
                "export const LINES = " + json.dumps(LINES, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>지하철 운전 시험판</title>
-<meta name="description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선 운전 게임">
+<meta name="description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선과 경의중앙선 운전 게임">
 <meta property="og:title" content="지하철 운전 시험판">
-<meta property="og:description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선 운전 게임">
+<meta property="og:description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선과 경의중앙선 운전 게임">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300a84d'/%3E%3Crect x='7' y='6' width='18' height='11' rx='3' fill='%23fff'/%3E%3Ccircle cx='10' cy='22' r='2' fill='%23fff'/%3E%3Ccircle cx='22' cy='22' r='2' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   :root { --line: #00a84d; --ink: #f2f4f6; --dim: #8b949e; --panel: #14171b; --amber: #ffb020; --red: #ff4d4d; }
   * { box-sizing: border-box; margin: 0; }
-  body, .lines button { --btn: color-mix(in srgb, var(--line) 82%, #000); }  /* 흰 글자가 잘 보이게 노선색을 조금 어둡게 */
+  body, .lines button { --btn: color-mix(in srgb, var(--line) 70%, #000); }  /* 흰 글자가 잘 보이게 노선색을 조금 어둡게 */
   html, body { height: 100%; overflow: hidden; background: #000; color: var(--ink);
     font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
     -webkit-user-select: none; user-select: none; touch-action: none; }
@@ -64,7 +64,7 @@
   .box > p { font-size: 14px; color: var(--dim); margin-top: 6px; }
   .box label { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 6px; }
   .lines { display: flex; gap: 8px; margin-top: 18px; }
-  .lines button { flex: 1; padding: 11px; font-size: 15px; font-weight: 800; }
+  .lines button { flex: 1; padding: 11px 4px; white-space: nowrap; font-size: 15px; font-weight: 800; }
   .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
   #best { font-size: 13px; margin-top: 10px; }
   .win { color: #3ddc84; }
@@ -127,7 +127,7 @@
 <div id="menu" class="sheet">
   <div class="box">
     <h1>지하철 운전 시험판</h1>
-    <p>실제 역간거리와 운행 시간으로 달립니다.</p>
+    <p id="about">실제 역간거리와 운행 시간으로 달립니다.</p>
     <div id="lines" class="lines"></div>
     <label for="from">출발역</label>
     <select id="from"></select>

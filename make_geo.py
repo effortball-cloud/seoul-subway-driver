@@ -11,20 +11,24 @@ from scipy.spatial import cKDTree
 PBF = (pathlib.Path.home() / "데이터창고/지도/OSM/south-korea-latest.osm.pbf").as_posix()  # https://download.geofabrik.de/asia/south-korea.html
 HERE = pathlib.Path(__file__).parent
 OUT = HERE / "game" / "geo"
-ROUTE = {2: 4729409, 4: 2718884}   # 내선순환, 불암산 → 오이도
-BOX = (37.42, 37.74, 126.74, 127.30)  # 한강 조각이 잘리지 않게 넉넉히
+ROUTE = {2: 4729409, 4: 2718884, 63: 5993212}   # 내선순환, 불암산 → 오이도, 문산 → 용문
+SEOUL = (37.42, 37.74, 126.74, 127.30)  # 한강 조각이 잘리지 않게 넉넉히
+BOX = {2: SEOUL, 4: SEOUL, 63: (37.42, 37.92, 126.68, 127.66)}
 LINES = {l["id"]: l for l in json.loads((HERE / "game" / "data.js").read_text(encoding="utf-8").split("export const LINES = ")[1].rstrip().rstrip(";"))}
 STEP = 10      # 선로 점 간격(m)
 NEAR, FAR = 260, 900  # 건물: 가까운 것은 모두, 먼 것은 30 m 넘는 것만
 
 db = duckdb.connect(); db.execute("LOAD spatial")
-a, b, c, d = BOX
-db.execute(f"CREATE TABLE nodes AS SELECT id, lat, lon, tags FROM ST_ReadOSM('{PBF}') WHERE kind='node' AND lat BETWEEN {a} AND {b} AND lon BETWEEN {c} AND {d}")
-db.execute(f"CREATE TABLE ways AS SELECT id, tags, refs FROM ST_ReadOSM('{PBF}') WHERE kind='way' AND refs[1] IN (SELECT id FROM nodes)")
-db.execute(f"CREATE TABLE rels AS SELECT id, tags, refs, ref_types, ref_roles FROM ST_ReadOSM('{PBF}') WHERE kind='relation'")
-ids, lat, lon = (np.array(x) for x in zip(*db.execute("SELECT id, lat, lon FROM nodes ORDER BY id").fetchall()))
 LAT0, LON0 = 37.55, 127.0
-NX, NY = (lon - LON0) * 111320 * math.cos(math.radians(LAT0)), (lat - LAT0) * 110950  # 동쪽·북쪽(m)
+
+def load(box):  # 이 네모 안의 점·길·관계를 읽는다
+    global ids, NX, NY
+    a, b, c, d = box
+    db.execute(f"CREATE OR REPLACE TABLE nodes AS SELECT id, lat, lon, tags FROM ST_ReadOSM('{PBF}') WHERE kind='node' AND lat BETWEEN {a} AND {b} AND lon BETWEEN {c} AND {d}")
+    db.execute(f"CREATE OR REPLACE TABLE ways AS SELECT id, tags, refs FROM ST_ReadOSM('{PBF}') WHERE kind='way' AND refs[1] IN (SELECT id FROM nodes)")
+    db.execute(f"CREATE OR REPLACE TABLE rels AS SELECT id, tags, refs, ref_types, ref_roles FROM ST_ReadOSM('{PBF}') WHERE kind='relation'")
+    ids, lat, lon = (np.array(x) for x in zip(*db.execute("SELECT id, lat, lon FROM nodes ORDER BY id").fetchall()))
+    NX, NY = (lon - LON0) * 111320 * math.cos(math.radians(LAT0)), (lat - LAT0) * 110950  # 동쪽·북쪽(m)
 
 def xy(refs):
     r = np.asarray(refs); k = np.searchsorted(ids, r); k[k == len(ids)] = 0
@@ -55,6 +59,17 @@ def inside(poly, pts):
         if y1 != y2: r ^= ((y1 > y) != (y2 > y)) & (x < (x2 - x1) * (y - y1) / (y2 - y1) + x1)
     return r
 
+def spans(o):  # 참인 구간들의 [첫 칸, 마지막 다음 칸]
+    e = np.flatnonzero(np.diff(np.r_[0, np.asarray(o).astype(int), 0])); return list(zip(e[::2], e[1::2]))
+
+def tidy(o, hole, bit):  # hole m 보다 짧은 거짓과 bit m 보다 짧은 참을 없앤다(5 m 칸)
+    o = o.copy()
+    for i, j in spans(~o):
+        if (j - i) * 5 < hole and i and j < len(o): o[i:j] = True
+    for i, j in spans(o):
+        if (j - i) * 5 < bit: o[i:j] = False
+    return o
+
 def num(s):
     m = re.match(r"\s*([\d.]+)", s or ""); return float(m[1]) if m else None
 
@@ -68,38 +83,42 @@ def height(t, area):
     if k in ("house", "detached", "hut", "shed", "garage", "roof"): return 6
     return 10 if area < 200 else 14 if area < 600 else 18
 
-OUT.mkdir(exist_ok=True)
+OUT.mkdir(exist_ok=True); loaded = None
 for no, rid in ROUTE.items():
     if sys.argv[1:] and str(no) not in sys.argv[1:]: continue
+    if loaded != BOX[no]: loaded = BOX[no]; load(loaded)
     line = LINES[no]; st = line["st"]
+    ground = any(x.get("low") for x in st)  # 땅 위를 달리는 노선(경의중앙선). 나머지 노선의 바깥은 모두 고가다
     refs, ty = db.execute(f"SELECT refs, ref_types FROM rels WHERE id={rid}").fetchone()
     ways = [w for r, t in zip(refs, ty) if t == "way" for w in db.execute(f"SELECT tags, refs FROM ways WHERE id={r}").fetchall() if w[0].get("railway")]
-    chain, op = [], []
+    chain, op, hi = [], [], []
     for k, (t, r) in enumerate(ways):  # 순서대로 이어 붙이며 방향을 맞춘다
         if k == 0: r = r if r[-1] in (ways[1][1][0], ways[1][1][-1]) else r[::-1]
         elif r[0] != chain[-1]: r = r[::-1]
         assert k == 0 or r[0] == chain[-1], (no, k)
         r = r if k == 0 else r[1:]
-        chain += r; op += [t.get("tunnel") != "yes"] * len(r)
+        chain += r; op += [t.get("tunnel") != "yes"] * len(r); hi += [t.get("bridge", "no") != "no"] * len(r)
     p = xy(chain); assert len(p) == len(chain) or no == 4; op = np.array(op[:len(p)])
     stops = {}
     for r, t in zip(refs, ty):
         if t == "node":
             x = db.execute(f"SELECT tags, lon, lat FROM nodes WHERE id={r}").fetchone()
             if x: stops[re.sub(r"역$|\(.*\)", "", x[0].get("name", ""))] = ((x[1] - LON0) * 111320 * math.cos(math.radians(LAT0)), (x[2] - LAT0) * 110950)
+    if ground: assert len(stops) == len(st); stops = dict(zip((x["name"] for x in st), stops.values()))  # 이름이 빠진 정차점(가좌)이 있어 순서로 맞춘다
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     if line["loop"]: total = s[-1]
     q = np.arange(0, s[-1], 5.0)
     f = np.stack([np.interp(q, s, p[:, i]) for i in (0, 1)], 1)
     f = gaussian_filter1d(f, 5, axis=0, mode="wrap" if line["loop"] else "nearest")  # 꺾인 점을 25 m 폭으로 부드럽게
-    o = op[np.minimum(np.searchsorted(s, q, side="left"), len(op) - 1)]
+    k = np.minimum(np.searchsorted(s, q, side="left"), len(op) - 1); o = op[k]; h_ = np.array(hi[:len(p)])[k]
+    if ground: o = tidy(o, 70, 40)
     tree = cKDTree(f); at = []
     for x in st:
         key = re.sub(r"역$", "", x["name"]); pos = stops.get(key)
         if pos is None: print("  정차점 없음", x["name"]); pos = ((x["pos"][1] - LON0) * 111320 * math.cos(math.radians(LAT0)), (x["pos"][0] - LAT0) * 110950)
         dd, k = tree.query(pos); at.append(q[k]); x["off"] = dd
     # 지도의 정차점과 공식 좌표가 서로 100 m쯤 어긋난다. 둘의 가운데를 잡되 역 사이 거리는 공식 역간거리에 맞춘다(최소제곱)
-    n = len(st); m = n if line["loop"] else n - 1; D = s[-1]
+    n = len(st); m = n if line["loop"] else n - 1; D = s[-1]; mark = np.array(at)
     for i, x in enumerate(st):
         c = np.array([(x["pos"][1] - LON0) * 111320 * math.cos(math.radians(LAT0)), (x["pos"][0] - LAT0) * 110950])
         at[i] += ((q[tree.query(c)[1]] - at[i] + D / 2) % D - D / 2) / 2
@@ -110,13 +129,21 @@ for no, rid in ROUTE.items():
     fit = np.linalg.lstsq(A, y, rcond=None)[0]
     print("  정차 위치 옮긴 거리 최대", round(np.abs(fit - un).max()))
     at = [float(v % D) if line["loop"] else float(max(0, v)) for v in fit]
+    if ground: at = [float(v) for v in mark]  # 공식 역간거리가 없는 노선은 정차점을 그대로 쓴다. 공식 좌표(역 가운데)보다 80 m쯤 앞이라 8량 열차 머리 자리와 맞는다
     diff = [(st[i]["name"], round((at[(i + 1) % n] - at[i]) % D), st[i]["dist"]) for i in range(m)]
     print(line["name"], "선로 길이", round(s[-1]), "역과 정차점 거리 최대", round(max(x["off"] for x in st)), "\n  역간거리와 다른 정도 최대", max(abs(z[1] - z[2]) for z in diff), "m")
     # 지상 구간 [시작, 끝] (선로 거리)
-    e = np.flatnonzero(np.diff(np.r_[0, o.astype(int), 0])); opens = [[float(q[i]), float(q[j - 1])] for i, j in zip(e[::2], e[1::2])]
+    opens = [[float(q[i]), float(q[j - 1])] for i, j in spans(o)]
     upS = [x["name"] for x, g in zip(st, at) if any(u <= g <= v for u, v in opens)]
     print("  지상 구간", [[round(u), round(v)] for u, v in opens], "\n  지상 역", upS, "\n  손으로 적은 것과 다른 역", set(upS) ^ {x["name"] for x in st if x.get("up")})
 
+    if ground:  # 다리와 고가: 이어진 150 m 이상만. 짧은 것은 땅 위 선로로 본다. 승강장 가운데서 바뀌지 않게 역에 맞춘다
+        h_ = tidy(h_ & o, 120, 150) & o
+        for x, g in zip(st, at):
+            z = (q > g - 185) & (q < g + 25); y_ = h_[(q > g - 165) & (q < g)].mean() > .5
+            if x.get("up"): h_[z] = y_
+            if x.get("up") and y_ == bool(x.get("low")): print("  고가인지 땅인지 다른 역", x["name"])
+        high = [[round(float(q[i])), round(float(q[j - 1]))] for i, j in spans(h_)]; print("  고가 구간", high)
     of = f[o]; ot = cKDTree(of); tt = cKDTree(f[~o]); lo, hi = of.min(0) - 1000, of.max(0) + 1000
     def near(poly, r): return ot.query(poly)[0].min() < r
     B, W, G, R = [], [], [], []
@@ -133,7 +160,7 @@ for no, rid in ROUTE.items():
         if len(poly) < 3: continue
         kind = 0 if t["building"] in ("apartments", "dormitory") or (h > 36 and t["building"] == "residential") else 1 if h > 32 else 2 if area > 320 or t["building"] in ("commercial", "retail", "office", "public", "school", "industrial") else 3
         B.append([round(h), kind, *(int(v) for v in np.round(poly * 10).ravel())])
-    polys = [(t, [r]) for t, r in db.execute("SELECT tags, refs FROM ways WHERE refs[1]=refs[len(refs)] AND (map_extract(tags,'natural')[1] IN ('water','wood') OR map_extract(tags,'waterway')[1]='riverbank' OR map_extract(tags,'leisure')[1] IN ('park','garden','pitch') OR map_extract(tags,'landuse')[1] IN ('grass','forest','recreation_ground'))").fetchall()]
+    polys = [(t, [r]) for t, r in db.execute("SELECT tags, refs FROM ways WHERE refs[1]=refs[len(refs)] AND (map_extract(tags,'natural')[1] IN ('water','wood') OR map_extract(tags,'waterway')[1]='riverbank' OR map_extract(tags,'leisure')[1] IN ('park','garden','pitch') OR map_extract(tags,'landuse')[1] IN ('grass','forest','recreation_ground'" + (",'farmland','meadow','orchard','cemetery'" if ground else "") + "))").fetchall()]
     for t, rr, ty, ro in db.execute("SELECT tags, refs, ref_types, ref_roles FROM rels WHERE map_extract(tags,'type')[1]='multipolygon' AND (map_extract(tags,'natural')[1]='water' OR map_extract(tags,'leisure')[1]='park')").fetchall():
         outer = [w for r, k, z in zip(rr, ty, ro) if k == "way" and z != "inner" for w in [db.execute(f"SELECT refs FROM ways WHERE id={r}").fetchone()] if w]
         if outer: polys.append((t, rings([w[0] for w in outer])))
@@ -150,13 +177,22 @@ for no, rid in ROUTE.items():
             (W if water else G).append([int(v) for v in np.round(poly).ravel()])
             if water and hit.any(): cross.append((t.get("name", "?"), int(hit.sum() * 5)))
     WIDTH = {"motorway": 22, "trunk": 24, "primary": 22, "secondary": 16, "tertiary": 11, "residential": 6, "unclassified": 6}
-    for t, r in db.execute("SELECT tags, refs FROM ways WHERE map_extract(tags,'highway')[1] IN ('motorway','trunk','primary','secondary','tertiary','residential','unclassified')").fetchall():
+    alley = []
+    for t, r in db.execute("SELECT tags, refs FROM ways WHERE map_extract(tags,'highway')[1] IN ('motorway','trunk','primary','secondary','tertiary','residential','unclassified') ORDER BY id").fetchall():
         poly = xy(r)
         if len(poly) < 2 or t.get("tunnel") == "yes": continue
         k = t["highway"]
         if not near(poly, 200 if WIDTH[k] < 10 else 600): continue
         w = WIDTH[k] * (0.6 if t.get("oneway") == "yes" else 1)
         R.append([round(w), int(t.get("bridge", "no") != "no"), *(int(v) for v in np.round(dp(poly, 1)).ravel())])
+        if not ground and R[-1][0] <= 8 or k == "residential": alley.append(R[-1])  # 시골길에는 집을 늘어세우지 않는다
+    Y = []  # 옆에 나란한 다른 선로(차량기지와 역 구내)
+    for t, r in db.execute("SELECT tags, refs FROM ways WHERE map_extract(tags,'railway')[1]='rail'").fetchall() if ground else []:
+        poly = xy(r)
+        if len(poly) < 2 or t.get("tunnel") == "yes" or t.get("bridge", "no") != "no": continue
+        z = np.vstack([u + (v - u) * np.linspace(0, 1, max(2, int(np.hypot(*(v - u)) // 10) + 1))[:, None] for u, v in zip(poly, poly[1:])]); far = ot.query(z)[0]
+        for i, j in spans((far > 7.5) & (far < 250)):
+            if j - i > 3: Y.append([int(v) for v in np.round(dp(z[i:j], .5) * 10).ravel()])
     # 지도에 건물이 안 그려진 주택가 골목은 낮은 건물로 어림해 채운다(실제 건물이 아니다)
     lo2 = of.min(0) - NEAR - 60; dim = ((of.max(0) + NEAR + 60 - lo2) / 2).astype(int) + 1; busy = np.zeros((dim[1], dim[0]), np.uint8)  # 2 m 칸 지도: 이미 쓰는 땅
     px = lambda a: ((np.asarray(a, float).reshape(-1, 2) - lo2) / 2).round().astype(np.int32)
@@ -164,7 +200,7 @@ for no, rid in ROUTE.items():
     for x in B: cv2.fillPoly(busy, [px(np.array(x[2:]) / 10)], 1); cv2.polylines(busy, [px(np.array(x[2:]) / 10)], True, 1, 3)
     for x in R: cv2.polylines(busy, [px(x[2:])], False, 1, max(1, round((x[0] + 3) / 2)))
     rnd, made = np.random.default_rng(no), 0
-    for w, _, *z in [x for x in R if x[0] <= 8]:
+    for w, _, *z in alley:
         z = np.array(z, float).reshape(-1, 2)
         for u, v in zip(z, z[1:]):
             L = math.hypot(*(v - u)); d = (v - u) / max(L, 1); nrm = np.array([-d[1], d[0]])
@@ -180,5 +216,6 @@ for no, rid in ROUTE.items():
     m = STEP // 5
     J = {"len": round(float(s[-1]), 1), "step": STEP, "path": [round(float(v), 1) for v in f[::m].ravel()], "at": [round(float(v)) for v in at], "open": [[round(u), round(v)] for u, v in opens],
          "b": B, "w": W, "g": G, "r": R}
+    if ground: J |= {"high": high, "y": Y}; print("  옆 선로", len(Y))
     fn = OUT / f"{no}.json"; fn.write_text(json.dumps(J, separators=(",", ":")), encoding="utf-8")
     print("  건물", len(B), "꼭짓점", sum(len(x) // 2 - 1 for x in B), "종류", np.bincount([x[1] for x in B]).tolist(), "물", len(W), cross, "녹지", len(G), "길", len(R), "파일", fn.stat().st_size // 1024, "KB")
