@@ -804,10 +804,8 @@ function draw() {
   hud();
 }
 
-let last = performance.now(), slow = 0;
+let last = performance.now();
 function frame(now) {
-  slow = Math.max(0, slow + (now - last > 40 ? 1 : -1));  // 느린 폰에서는 해상도를 한 단계씩 낮춘다
-  if (slow > 45 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.75)); slow = 0; }
   step(Math.min(0.05, (now - last) / 1000)); last = now;
   if (snd) drive(snd, snd.c.currentTime);
   draw(); requestAnimationFrame(frame);
