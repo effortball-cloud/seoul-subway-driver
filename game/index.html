@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>지하철 운전 시험판</title>
+<meta name="description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선 운전 게임">
+<meta property="og:title" content="지하철 운전 시험판">
+<meta property="og:description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선 운전 게임">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300a84d'/%3E%3Crect x='7' y='6' width='18' height='11' rx='3' fill='%23fff'/%3E%3Ccircle cx='10' cy='22' r='2' fill='%23fff'/%3E%3Ccircle cx='22' cy='22' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root { --line: #00a84d; --ink: #f2f4f6; --dim: #8b949e; --panel: #14171b; --amber: #ffb020; --red: #ff4d4d; }
+  * { box-sizing: border-box; margin: 0; }
+  body, .lines button { --btn: color-mix(in srgb, var(--line) 82%, #000); }  /* 흰 글자가 잘 보이게 노선색을 조금 어둡게 */
+  html, body { height: 100%; overflow: hidden; background: #000; color: var(--ink);
+    font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+  .top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 12px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 28px; background: linear-gradient(#000c, #0000); pointer-events: none; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #fff;
+    background: var(--btn); padding: 3px 9px; border-radius: 99px; }
+  .top small { display: block; font-size: 11px; color: #e3e7eb; margin-top: 8px; }
+  .top small, .top b { text-shadow: 0 1px 3px #000a; }
+  .top b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .top .r { text-align: right; }
+  .late { color: var(--red); }
+
+  #hint { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px;
+    background: #000b; border: 1px solid #fff3; font-size: 15px; font-weight: 700; width: max-content; max-width: calc(100% - 32px); text-align: center; word-break: keep-all; }
+  #ev { display: inline-block; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: #ffb020; color: #111; font-size: 13px; font-weight: 800; }
+
+  .dash { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 14px;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(#1b1f24, #0c0e11); border-top: 1px solid #3a4048; box-shadow: 0 -18px 40px #000a; }
+  .box .credit { margin: 12px 0 0; font-size: 11px; text-align: center; }
+  .credit a { color: inherit; }
+  .spd { min-width: 96px; }
+  .spd b { font-size: 54px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+  .spd span { font-size: 12px; color: var(--dim); }
+  .spd small { display: block; font-size: 11px; color: var(--dim); margin-top: 4px; }
+  .mid { min-width: 0; }
+  #notches { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; }
+  #notches i { font-style: normal; font-size: 10px; font-weight: 700; text-align: center; padding: 7px 0; border-radius: 4px;
+    background: #23282e; color: #5d6670; }
+  #notches i.on { color: #111; background: var(--amber); }
+  #notches i.on.p { background: #3ddc84; }
+  #notches i.on.n { background: #d0d6dc; }
+  #notches i.on.eb { background: var(--red); color: #fff; }
+  .mid p { font-size: 11px; color: var(--dim); margin-top: 8px; display: flex; justify-content: space-between; }
+  .btns { display: flex; gap: 8px; }
+  button { font: inherit; color: var(--ink); border: 1px solid #4a525c; background: #262b32; border-radius: 12px; cursor: pointer; }
+  button:active { background: #39414b; }
+  .btns button { width: 64px; height: 64px; font-size: 12px; font-weight: 700; }
+  .btns button span { display: block; font-size: 20px; line-height: 1.1; }
+  .btns .ebb { border-color: #7a2b2b; color: #ff8a8a; }
+
+  .sheet { position: fixed; inset: 0; display: grid; place-items: center; background: #000a; padding: 20px; }
+  [hidden] { display: none !important; }
+  .box { width: min(360px, 100%); background: var(--panel); border: 1px solid #333a42; border-radius: 18px; padding: 24px; max-height: 100%; overflow: auto; touch-action: pan-y; }
+  .box h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin-top: 12px; }
+  .box > p { font-size: 14px; color: var(--dim); margin-top: 6px; }
+  .box label { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 6px; }
+  .lines { display: flex; gap: 8px; margin-top: 18px; }
+  .lines button { flex: 1; padding: 11px; font-size: 15px; font-weight: 800; }
+  .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
+  #best { font-size: 13px; margin-top: 10px; }
+  .win { color: #3ddc84; }
+  #cGood { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 99px; background: #3ddc84; color: #06240f; font-size: 15px; font-weight: 800; animation: pop 0.45s cubic-bezier(0.2, 1.8, 0.4, 1); }
+  #cNext { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: #2b2412; border: 1px solid #6b5316; font-size: 13px; line-height: 1.5; word-break: keep-all; }
+  #cNext b { display: block; color: var(--amber); font-size: 14px; }
+  .grade { font-size: 88px; font-weight: 900; line-height: 1; margin-top: 14px; color: var(--amber); transform-origin: left; animation: pop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1); }
+  @keyframes pop { from { transform: scale(0.3); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #cGood, .grade { animation: none; } }
+  @media (pointer: coarse) { .keys { display: none; } }
+  select { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #20252b; border: 1px solid #3a4048; border-radius: 10px; padding: 11px 12px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; margin-top: 18px; font-size: 14px; }
+  dt { color: var(--dim); } dd { text-align: right; font-weight: 700; }
+  kbd { font: inherit; font-size: 12px; background: #2a3038; border-radius: 5px; padding: 2px 7px; color: var(--ink); }
+  .go { width: 100%; margin-top: 22px; padding: 14px; font-size: 16px; font-weight: 800; background: var(--btn); border-color: var(--btn); color: #fff; }
+  .go:disabled { filter: grayscale(1) brightness(0.7); }
+  .go:active { background: var(--btn); filter: brightness(0.85); }
+  .pts { font-size: 48px; font-weight: 800; letter-spacing: -0.03em; margin-top: 10px; }
+  .pts span { font-size: 14px; color: var(--dim); font-weight: 600; }
+  .sub { display: block; width: 100%; margin-top: 8px; padding: 10px; font-size: 13px; background: none; border: 0; color: var(--dim); }
+
+  @media (max-height: 520px) and (min-width: 600px) {  /* 눕힌 폰: 두 칸으로 놓아 시작 버튼까지 한눈에 */
+    .box { padding: 14px 22px; scrollbar-width: none; }
+    #menu .box { width: 520px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+    #menu .box > * { grid-column: 1 / -1; }
+    #menu .box > label { grid-column: 1; grid-row: 4; } #menu .box > select { grid-column: 1; grid-row: 5; }
+    #menu .box > label[for=len], #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
+    .go { margin-top: 12px; } #end dl { margin-top: 8px; gap: 4px 14px; } #menu .sub { margin-top: 0; padding: 8px; } #menu .credit { margin-top: 0; } .credit br { display: none; }
+  }
+  @media (max-width: 560px) {
+    .dash { grid-template-columns: 1fr auto; }
+    .mid { grid-column: 1 / -1; grid-row: 1; }
+    .btns button { width: 58px; height: 58px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div class="top">
+  <div><span class="badge num" id="way">-</span><small>다음 역</small><b id="next">-</b><span id="ev" class="num" hidden></span></div>
+  <div class="r"><small>정차 위치까지</small><b id="dist" class="num">-</b><small>남은 시간</small><b id="time" class="num">-</b></div>
+</div>
+
+<div id="hint" hidden></div>
+
+<div class="dash">
+  <div class="spd"><b id="speed" class="num">0</b> <span>km/h</span><small id="lim">제한 80 km/h</small></div>
+  <div class="mid">
+    <div id="notches"></div>
+    <p><span>제동</span><span id="score" class="num">0점</span><span>가속</span></p>
+  </div>
+  <div class="btns">
+    <button id="bDown"><span>▼</span>제동</button>
+    <button id="bUp"><span>▲</span>가속</button>
+    <button id="bEb" class="ebb"><span>■</span>비상</button>
+  </div>
+</div>
+
+<div id="menu" class="sheet">
+  <div class="box">
+    <h1>지하철 운전 시험판</h1>
+    <p>실제 역간거리와 운행 시간으로 달립니다.</p>
+    <div id="lines" class="lines"></div>
+    <label for="from">출발역</label>
+    <select id="from"></select>
+    <label for="len">운행 구간</label>
+    <select id="len"></select>
+    <p id="best"></p>
+    <dl class="keys">
+      <dt>가속 쪽 한 칸</dt><dd><kbd>↑</kbd> <kbd>W</kbd></dd>
+      <dt>제동 쪽 한 칸</dt><dd><kbd>↓</kbd> <kbd>S</kbd></dd>
+      <dt>비상 제동</dt><dd><kbd>Space</kbd></dd>
+    </dl>
+    <button id="start" class="go" disabled>불러오는 중</button>
+    <button id="sound" class="sub">소리 켜짐</button>
+    <p class="credit">지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><br><a href="https://github.com/effortball-cloud/seoul-subway-driver" target="_blank" rel="noopener">소스 코드</a></p>
+  </div>
+</div>
+
+<div id="card" class="sheet" hidden>
+  <div class="box">
+    <span class="badge" id="cName">-</span>
+    <div class="pts num"><b id="cPts">0</b> <span>점</span></div>
+    <span id="cGood" class="num" hidden></span>
+    <dl>
+      <dt>정차 오차</dt><dd id="cErr" class="num">-</dd>
+      <dt>운행 시간</dt><dd id="cTime" class="num">-</dd>
+      <dt>승차감</dt><dd id="cRide">-</dd>
+      <dt id="cEvN" hidden></dt><dd id="cEv" hidden></dd>
+    </dl>
+    <div id="cNext" hidden><b id="cNextN"></b><span id="cNextD"></span></div>
+    <button id="depart" class="go">출입문 닫고 출발</button>
+  </div>
+</div>
+
+<div id="end" class="sheet" hidden>
+  <div class="box">
+    <span class="badge" id="eName">-</span>
+    <div class="grade" id="eGrade">-</div>
+    <dl>
+      <dt>총점</dt><dd id="eTotal" class="num">-</dd>
+      <dt>정위치 정차</dt><dd id="eGood" class="num">-</dd>
+      <dt>최대 연속</dt><dd id="eCombo" class="num">-</dd>
+      <dt>임무 성공</dt><dd id="eWon" class="num">-</dd>
+      <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
+    </dl>
+    <button id="again" class="go">다시 운행</button>
+    <button id="home" class="sub">노선 고르기</button>
+  </div>
+</div>
+
+<script type="module" src="./game.js"></script>
+</body>
+</html>

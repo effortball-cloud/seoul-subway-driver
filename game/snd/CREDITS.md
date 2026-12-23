@@ -1,0 +1,13 @@
+# 소리 출처
+
+| 파일 | 원본 | 만든 이 | 라이선스 | 쓴 구간 |
+|---|---|---|---|---|
+| bed.mp3 | 140802_London_TubeWestminsterVictoriaIn_R.wav — https://freesound.org/people/blaukreuz/sounds/252288 | blaukreuz | CC0 1.0 | 1:23.9~1:36.5, 모노로 변환 |
+| pass.mp3 | Train Passing — https://freesound.org/people/Fission9/sounds/502935 | Fission9 | CC0 1.0 | 0:04.9~0:12.7, 모노로 변환 |
+| air.mp3 | Subway Riding in Vienna — https://freesound.org/people/Breviceps/sounds/462658 | Breviceps | CC0 1.0 | 0:42.66~0:43.21, 모노로 변환·앞뒤 페이드 |
+| open.mp3 | train door open 2a (no beeping) — https://freesound.org/people/Yoyodaman234/sounds/341328 | Yoyodaman234 | CC0 1.0 | 0:00.95~0:02.65, 모노로 변환·14 dB 키움·앞뒤 페이드 |
+| close.mp3 | 03,1_closing_the_metro_door.wav — https://freesound.org/people/15GPanskaHladikova_Danuse/sounds/461094 | 15GPanskaHladikova_Danuse | CC0 1.0 | 전체 1.68초, 모노로 변환·앞뒤 페이드 |
+
+Openverse 검색(license=cc0)으로 찾아 Freesound 미리듣기 mp3를 받았다. 주행음과 공기 소리는 런던·빈 지하철 실내 녹음이고 스치는 소리(pass.mp3)는 역에서 녹음한 다른 전동차다. 서울 2호선 녹음이 아니다.
+
+닫힘 알림음(솔→레 두 음)은 녹음이 아니라 game.js `chime`이 직접 만든다. 실제 운영사 차임을 따라 하지 않았다.
