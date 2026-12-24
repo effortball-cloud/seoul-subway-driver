@@ -10,7 +10,7 @@ const GROUND = -12;  // 고가 아래 땅 높이(m), 어림. 지도에 높이가
 const $ = id => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-const S = { phase: 'menu', i: 0, s: 0, v: 0, a: 0, notch: -4, t: 0, moved: false, atc: false, rough: false, said: false, total: 0, stops: 0, k: 0, plan: [null], sound: true, pro: false, lims: [], sigs: [], heads: [] };
+const S = { phase: 'menu', i: 0, s: 0, v: 0, a: 0, notch: -4, t: 0, moved: false, atc: false, rough: false, said: false, total: 0, stops: 0, k: 0, plan: [null], sound: true, pro: false, lims: [], sigs: [], heads: [], log: [] };
 
 // ── 자료: 실제 선로·건물·강·길(geo, © OpenStreetMap)과 재질 그림(img, 로컬 Z-Image) ──
 const blank = Object.assign(document.createElement('canvas'), { width: 4, height: 4 }); blank.getContext('2d').fillStyle = '#888'; blank.getContext('2d').fillRect(0, 0, 4, 4);
@@ -719,12 +719,12 @@ function quick(L) {  // P4로 달리고 B5로 세울 때 걸리는 시간. 지�
   return t + v / b;
 }
 const target = seg => Math.round(quick(seg.dist) * 1.12 + 4);
-function makePlan(i, n) {  // 구간마다 임무를 뽑는다. 첫 구간은 몸풀기라 없다
-  let was;
+function makePlan(i, n, seed = Math.random() * 1e9 | 0) {  // 구간마다 임무를 뽑는다. 첫 구간은 몸풀기라 없다. 씨앗이 같으면 임무도 같다
+  let was; const r = rng(seed);
   return Array.from({ length: n }, (_, k) => {
     const g = st[i], can = [g.dist >= 900 && 'slow', target(g) <= g.time - 5 && 'fast', st[nx(i)].up && 'rain', S.pro ? g.dist >= 900 && 'lead' : g.dist >= 1000 && 'coast'].filter(e => e && e !== was);
     i = nx(i);
-    return was = k && can.length && Math.random() < 0.75 ? can[Math.floor(Math.random() * can.length)] : null;
+    return was = k && can.length && r() < 0.75 ? can[Math.floor(r() * can.length)] : null;
   });
 }
 
@@ -803,7 +803,7 @@ function step(dt) {
   if (S.moved) S.t += dt;
   if (!S.said && S.t > 6 && L - S.s < 1200) { S.said = true; say(notice(nx(S.i))); flash(`이번 역은 ${stName(st[nx(S.i)].name)}입니다. 내리실 문은 ${doorSide(st[nx(S.i)]) === 'right' ? '오른' : '왼'}쪽입니다.`, 6000); }
 
-  if (S.s > L + 150) { S.stops++; S.combo = 0; if (lastSeg()) finish(); else { next(); flash('역을 그냥 지나쳤습니다'); } }  // 무정차 통과 0점
+  if (S.s > L + 150) { S.stops++; S.log.push([st[nx(S.i)].name, Infinity]); S.combo = 0; if (lastSeg()) finish(); else { next(); flash('역을 그냥 지나쳤습니다'); } }  // 무정차 통과 0점
   else if (S.v === 0 && S.moved && n < 0 && S.s - L >= -3) { if (S.pro && S.s - L <= 3) { S.phase = 'open'; S.err = S.s - L; } else arrive(S.s - L); }
 }
 
@@ -820,7 +820,7 @@ function arrive(err) {
   if (S.ev) { S.tried++; S.won += +!!ok; }
   const pts = Math.max(0, stop + time + (S.rough ? 0 : 10) + chain + (ok ? BONUS : 0) - 10 * S.viol);  // 규칙을 어길 때마다 -10
   if (!lastSeg()) setTimeout(cover, 60, nx(S.i));  // 결과를 보는 동안 다음 풍경을 만들어 출발이 끊기지 않게 한다
-  S.total += pts; S.stops++; S.phase = 'dwell'; S.last = { err, late, pts, ok, chain };
+  S.total += pts; S.stops++; S.log.push([st[nx(S.i)].name, e]); S.phase = 'dwell'; S.last = { err, late, pts, ok, chain };
   if (snd) { arriveSnd(snd, snd.c.currentTime, err <= 3); if (good) jingle(snd, snd.c.currentTime + 0.1); }
   $('cName').textContent = `${st[nx(S.i)].name} 도착`;
   $('cPts').textContent = pts;
@@ -870,6 +870,51 @@ function finish() {
   $('eWon').textContent = S.tried ? `${S.won} / ${S.tried}` : '없음';
   $('ePro').textContent = `${S.broke}번`;
   $('eBest').textContent = S.total > old ? '새 기록' : `${old}점`;
+  const d = dared(), gap = d && S.total - d.score;
+  $('eDareN').hidden = $('eDare').hidden = !d;
+  if (d) { $('eDare').textContent = `${d.score}점${gap > 0 ? `보다 ${gap}점 높음` : gap < 0 ? `보다 ${-gap}점 낮음` : '과 같음'}`; $('eDare').className = gap > 0 ? 'num win' : gap < 0 ? 'num late' : 'num'; }
+  $('bLink').textContent = '친구에게 도전';
+}
+
+// ── 결과 카드와 친구 도전 ──
+// 도전 링크: #c=노선.출발역.구간.기관사 모드.임무 씨앗.점수. 서버가 없어 점수는 고쳐 쓸 수 있다
+const [, ...code] = location.hash.match(/^#c=(\d{1,3})\.(\d{1,3})\.([05])\.([01])\.(\d{1,9})\.(\d{1,5})$/) ?? [], sent = code.map(Number);
+let dare = code.length ? { k: LINES.findIndex(l => l.id === sent[0]), from: sent[1], len: sent[2], pro: sent[3] === 1, seed: sent[4], score: sent[5] } : null;
+if (dare && !(dare.k >= 0 && dare.from < LINES[dare.k].st.length - !LINES[dare.k].loop)) dare = null;
+const dared = () => dare && want === dare.k && +$('from').value === dare.from && +$('len').value === dare.len && S.pro === dare.pro ? dare : null;  // 지금 고른 코스가 도전받은 코스일 때만
+const cm = e => e === Infinity ? '통과' : e < 1 ? `${Math.round(e * 100)} cm` : `${e.toFixed(1)} m`;
+const home = location.origin + location.pathname;
+async function sendLink() {
+  const url = `${home}#c=${line.id}.${$('from').value}.${$('len').value}.${+S.pro}.${S.seed}.${S.total}`, text = `지하철 운전에서 ${S.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, text, url }).catch(() => {});  // 보내기 창을 닫은 것은 오류가 아니다
+  try { await navigator.clipboard.writeText(url); $('bLink').textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); }
+}
+function drawCard() {  // 1080×1350 그림. 배경은 마지막 역에 서 있는 지금 화면
+  const W = 1080, H = 1350, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H;
+  const F = (w, px) => { g.font = `${w} ${px}px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`; };
+  const put = (t, x, y, color = '#fff', align = 'left', max) => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y, max); };
+  draw(); const v = renderer.domElement, k = Math.max(W / v.width, H / v.height); g.drawImage(v, (W - v.width * k) / 2, (H - v.height * k) / 2, v.width * k, v.height * k);
+  shade(g, 0, 0, W, H, true, [0, 'rgba(8,10,12,0.5)'], [0.45, 'rgba(8,10,12,0.62)'], [1, 'rgba(8,10,12,0.92)']); box(g, C, 0, 0, W, 18);
+  F(800, 38); put(`${line.name}${S.pro ? ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
+  F(800, 64); put(`${st[+$('from').value].name} → ${st[nx(S.i)].name}`, 80, 204, '#fff', 'left', W - 160);
+  F(900, 330); put($('eGrade').textContent, 70, 530, '#ffb020');
+  F(800, 120); put(`${S.total}점`, W - 80, 440, '#fff', 'right'); F(700, 38); put(`정위치 ${S.good} / ${S.stops}`, W - 80, 508, '#aeb6bf', 'right');
+  const top = [...S.log].sort((a, b) => a[1] - b[1])[0], rows = S.log.length > 5 ? [...S.log].sort((a, b) => a[1] - b[1]).slice(0, 5) : S.log;
+  g.fillStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.roundRect(80, 600, W - 160, 190, 28); g.fill();
+  F(700, 36); put('가장 정확히 세운 역', 120, 662, '#aeb6bf'); F(800, 76); put(top[0], 120, 750, '#fff', 'left', 520); put(cm(top[1]), W - 120, 750, '#3ddc84', 'right');
+  rows.forEach(([n, e], j) => { const y = 862 + j * 70; F(700, 42); put(n, 120, y, '#e3e7eb', 'left', 560); put(cm(e), W - 120, y, e <= 1 ? '#3ddc84' : e <= 3 ? '#fff' : '#ff6b6b', 'right'); });
+  box(g, 'rgba(255,255,255,0.15)', 80, 1210, W - 160, 2); F(800, 38); put('지하철 운전 시험판', 80, 1272); F(600, 28); put(home.replace(/^https?:\/\/|\/$/g, ''), 80, 1314, '#aeb6bf');
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
+}
+let cardFile;
+async function openCard() {
+  const b = await drawCard(); if (!b) return;
+  cardFile = new File([b], 'subway-result.jpg', { type: 'image/jpeg' });
+  URL.revokeObjectURL($('shot').src); $('shot').src = URL.createObjectURL(b); $('cardView').hidden = false;
+}
+function sendCard() {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [cardFile] })) return navigator.share({ files: [cardFile] }).catch(() => {});
+  Object.assign(document.createElement('a'), { href: $('shot').src, download: cardFile.name }).click();
 }
 function depart() {
   if (lastSeg()) return finish();
@@ -882,8 +927,8 @@ function start() {
   if ($('start').disabled) return;
   if (!GEO[LINES[want].id]) return pick(want);  // 지도 받기에 실패한 뒤 다시 누른 것
   const i = +$('from').value, rest = line.loop ? N : N - 1 - i;
-  Object.assign(S, { i, s: 0, v: 0, a: 0, notch: -4, total: 0, stops: 0, k: 0, combo: 0, best: 0, good: 0, won: 0, tried: 0, broke: 0, phase: 'run' });
-  S.plan = makePlan(i, Math.min(+$('len').value || rest, rest));
+  Object.assign(S, { i, s: 0, v: 0, a: 0, notch: -4, total: 0, stops: 0, k: 0, combo: 0, best: 0, good: 0, won: 0, tried: 0, broke: 0, log: [], phase: 'run' });
+  S.seed = dared()?.seed ?? (Math.random() * 1e9 | 0); S.plan = makePlan(i, Math.min(+$('len').value || rest, rest), S.seed);
   begin(); $('menu').hidden = $('end').hidden = true;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (S.sound && AC && !ctx) {  // 누른 순간에 만들어야 소리가 풀린다. 녹음 풀기는 그 뒤에
@@ -985,9 +1030,9 @@ const LABEL = ['비상', 'B7', 'B6', 'B5', 'B4', 'B3', 'B2', 'B1', 'N', 'P1', 'P
 $('notches').innerHTML = LABEL.map((l, k) => `<i class="${k === 0 ? 'eb' : k === 8 ? 'n' : k > 8 ? 'p' : ''}">${l}</i>`).join('');
 const cells = [...$('notches').children];
 $('lines').innerHTML = LINES.map((l, k) => `<button data-k="${k}" style="--line:${l.color}">${l.name}</button>`).join('');
-const best = () => { const b = store.get(course()); $('best').textContent = b ? `이 코스 최고 기록 ${b}점` : '이 코스는 아직 기록이 없습니다'; };
+const best = () => { const b = store.get(course()); $('best').textContent = b ? `이 코스 최고 기록 ${b}점` : '이 코스는 아직 기록이 없습니다'; const d = dared(); $('dare').hidden = !d; if (d) $('dare').textContent = `친구 기록 ${d.score}점에 도전합니다. 임무도 똑같이 나옵니다`; };
 function setMode(pro) {
-  S.pro = pro; document.body.classList.toggle('pro', pro); store.set('subway.pro', +pro);
+  S.pro = pro; document.body.classList.toggle('pro', pro);
   for (const b of $('mode').children) b.setAttribute('aria-pressed', !!b.dataset.pro === pro);
   $('how').textContent = pro ? '곡선 제한속도와 신호를 지키고 출입문도 직접 엽니다.' : '가속과 제동으로 역에 맞춰 세웁니다.';
 }
@@ -1094,7 +1139,8 @@ addEventListener('keydown', e => {
   else if (S.phase === 'open' && e.key === 'ArrowRight') door('right');
   else if (S.pro && S.phase === 'run' && e.code === 'KeyH') { if (!e.repeat) horn(); }
   else if (e.key === 'Enter' && S.phase === 'dwell') depart();
-  else if (e.key === 'Enter' && (S.phase === 'menu' || S.phase === 'end') && e.target.tagName !== 'BUTTON') start();
+  else if (e.key === 'Escape' && !$('cardView').hidden) $('cardView').hidden = true;
+  else if (e.key === 'Enter' && $('cardView').hidden && (S.phase === 'menu' || S.phase === 'end') && e.target.tagName !== 'BUTTON') start();
   else return;
   e.preventDefault();
 });
@@ -1105,11 +1151,14 @@ $('dL').onclick = () => door('left'); $('dR').onclick = () => door('right');  //
 $('start').onclick = $('again').onclick = start; $('depart').onclick = depart;
 $('home').onclick = () => { say([]); $('end').hidden = true; $('menu').hidden = false; S.phase = 'menu'; best(); };
 $('lines').onclick = e => { if (e.target.dataset.k) pick(+e.target.dataset.k); };
-$('mode').onclick = e => { if (e.target.tagName === 'BUTTON') { setMode(!!e.target.dataset.pro); best(); } };
+$('mode').onclick = e => { if (e.target.tagName === 'BUTTON') { setMode(!!e.target.dataset.pro); store.set('subway.pro', +S.pro); best(); } };
 $('from').onchange = $('len').onchange = best;
+$('bLink').onclick = sendLink; $('bCard').onclick = openCard; $('bSave').onclick = sendCard; $('bClose').onclick = () => { $('cardView').hidden = true; };
+addEventListener('hashchange', () => location.reload());  // 열린 채로 다른 도전 링크를 누른 경우
 $('sound').onclick = () => { say([]); S.sound = !S.sound; wake(); $('sound').textContent = `소리 ${S.sound ? '켜짐' : '꺼짐'}`; };
 
-setMode(!!store.get('subway.pro')); await pick(0);
+setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : 0);
+if (dare) { $('from').value = dare.from; $('len').value = dare.len; best(); }
 [...Object.values(T), ...Object.values(M).map(m => m.map)].forEach(t => t && t.isTexture && renderer.initTexture(t)); renderer.compile(scene, camera);  // 처음 지상으로 나올 때 멈칫하지 않게 미리 올린다
 requestAnimationFrame(frame);
-window.game = { S, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용
+window.game = { S, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, drawCard, sendLink, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용
