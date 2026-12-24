@@ -3,14 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>지하철 운전 시험판</title>
-<meta name="description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선과 경의중앙선 운전 게임">
-<meta property="og:title" content="지하철 운전 시험판">
-<meta property="og:description" content="실제 역간거리와 지도로 만든 서울 2호선·4호선과 경의중앙선 운전 게임">
+<title>지하철·버스 운전 시험판</title>
+<meta name="description" content="실제 노선과 지도로 만든 서울 지하철과 시내버스 운전 게임">
+<meta property="og:title" content="지하철·버스 운전 시험판">
+<meta property="og:description" content="실제 노선과 지도로 만든 서울 지하철과 시내버스 운전 게임">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://effortball-cloud.github.io/seoul-subway-driver/">
 <meta property="og:image" content="https://effortball-cloud.github.io/seoul-subway-driver/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c0e11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="운전 시험판">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./img/icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300a84d'/%3E%3Crect x='7' y='6' width='18' height='11' rx='3' fill='%23fff'/%3E%3Ccircle cx='10' cy='22' r='2' fill='%23fff'/%3E%3Ccircle cx='22' cy='22' r='2' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   :root { --line: #00a84d; --ink: #f2f4f6; --dim: #8b949e; --panel: #14171b; --amber: #ffb020; --red: #ff4d4d; }
@@ -51,6 +58,14 @@
   #bHorn { position: absolute; right: 16px; top: -66px; width: 58px; height: 54px; font-size: 12px; font-weight: 700; }
   body.pro #doors { position: absolute; left: 16px; right: 16px; top: -78px; display: flex; gap: 10px; justify-content: center; }
   #doors button { flex: 1; max-width: 200px; height: 64px; font-size: 15px; font-weight: 800; background: #2b2412; border-color: var(--amber); color: #ffd98a; }
+  /* 버스: 노치 대신 핸들, 페달은 누르고 있는 동안만 */
+  #steer { display: none; } body.bus #steer { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  body.bus #notches, body.bus #gauge, body.bus #nlim, body.bus #bHorn, body.bus #dL, body.bus .keys.rail, body:not(.bus) .keys.road, body.bus .mid p span:not(#score) { display: none; }
+  body.bus #hint { top: calc(112px + env(safe-area-inset-top)); }  /* 신호등을 가리지 않게 위로 */
+  body.bus #lamps, body.bus #doors { display: flex; gap: 6px; } body.bus .rule { display: block; } body.bus .mid p { justify-content: center; margin-top: 4px; }
+  body.bus #doors { position: absolute; left: 16px; right: 16px; top: -78px; justify-content: center; } body.bus .spd { text-align: left; width: auto; min-width: 84px; } body.bus .spd b { font-size: 48px; }
+  #steer button { width: 58px; height: 58px; font-size: 11px; font-weight: 700; } #steer button span { display: block; font-size: 18px; line-height: 1.1; }
+  #wheel { width: 84px; height: 84px; flex: none; touch-action: none; } body.pro #wheel { width: 96px; height: 96px; cursor: grab; } #wheel path, #wheel circle { fill: none; stroke: #59626c; stroke-width: 9; } body.pro #wheel path, body.pro #wheel circle { stroke: #aeb6bf; } #wheel .hub { fill: #2b3036; stroke-width: 3; }
   .box .credit { margin: 12px 0 0; font-size: 11px; text-align: center; }
   .credit a { color: inherit; }
   .spd { min-width: 96px; }
@@ -70,6 +85,7 @@
   button { font: inherit; color: var(--ink); border: 1px solid #4a525c; background: #262b32; border-radius: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:active { background: #39414b; }
   .btns button { width: 64px; height: 64px; font-size: 12px; font-weight: 700; }
+  button i { font-style: normal; }
   .btns button span { display: block; font-size: 20px; line-height: 1.1; }
   .btns .ebb { border-color: #7a2b2b; color: #ff8a8a; }
 
@@ -77,9 +93,10 @@
   [hidden] { display: none !important; }
   .box { width: min(360px, 100%); background: var(--panel); border: 1px solid #333a42; border-radius: 18px; padding: 24px; max-height: 100%; overflow: auto; touch-action: pan-y; }
   .box h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin-top: 12px; }
-  .box > p { font-size: 14px; color: var(--dim); margin-top: 6px; }
+  .box > p { word-break: keep-all; font-size: 14px; color: var(--dim); margin-top: 6px; }
   .box label { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 6px; }
   .lines { display: flex; gap: 8px; margin-top: 18px; }
+  #lines { display: grid; grid-template-columns: 1fr 1fr; }
   .lines button { flex: 1; padding: 11px 4px; white-space: nowrap; font-size: 15px; font-weight: 800; }
   #mode { margin-top: 8px; } #how { word-break: keep-all; }
   .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
@@ -110,12 +127,15 @@
   @media (max-height: 520px) and (min-width: 600px) {  /* 눕힌 폰: 두 칸으로 놓아 시작 버튼까지 한눈에 */
     .box { padding: 14px 22px; scrollbar-width: none; }
     #menu .box { width: 520px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
-    #menu .box > * { grid-column: 1 / -1; }
+    #menu .box > * { grid-column: 1 / -1; } #menu h1 { font-size: 22px; margin-top: 0; align-self: center; } #about { display: none; }
     #menu .box > label { grid-column: 1; grid-row: 4; } #menu .box > select { grid-column: 1; grid-row: 5; }
     #menu .box > label[for=len], #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
-    #menu .box > #lines { grid-column: 1; } #menu .box > #mode { grid-column: 2; margin-top: 18px; } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 11px 2px; } #how { display: none; }
+    #menu .box > h1 { grid-column: 1; grid-row: 1; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; grid-template-columns: repeat(4, 1fr); margin-top: 10px; } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 11px 2px; } #how { display: none; }
     #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 12px; } #dare { margin-top: 10px; padding: 8px 12px; } #dare:not([hidden]) + #best { display: none; }
+    #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
     #end .box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } #end .box > * { grid-column: 1; } #end .badge { justify-self: start; } #end .box > dl { grid-column: 2; grid-row: 1 / 6; margin-top: 0; align-self: center; }
+    body.bus .dash { background: none; border: 0; box-shadow: none; pointer-events: none; } body.bus .dash button, body.bus #wheel { pointer-events: auto; } body.bus .dash button { background: #1b1f24d9; } body.bus .spd { text-shadow: 0 1px 4px #000; } body.bus .spd span, body.bus .spd small, body.bus .mid p { color: #fff; }
+    body.bus #lamps { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 330px; } body.bus #hint { top: calc(52px + env(safe-area-inset-top)); padding: 7px 14px; font-size: 14px; } body.bus #doors { top: -70px; }
     #menu .sub { margin-top: 0; padding: 8px; } #menu .credit { margin-top: 0; } .credit br { display: none; }
   }
   @media (max-width: 560px) {
@@ -129,7 +149,7 @@
 <canvas id="view"></canvas>
 
 <div class="top">
-  <div><span class="badge num" id="way">-</span><small>다음 역</small><b id="next">-</b><span id="ev" class="num" hidden></span></div>
+  <div><span class="badge num" id="way">-</span><small data-bus="다음 정류장">다음 역</small><b id="next">-</b><span id="ev" class="num" hidden></span></div>
   <div class="r"><small>정차 위치까지</small><b id="dist" class="num">-</b><small>남은 시간</small><b id="time" class="num">-</b></div>
 </div>
 
@@ -140,31 +160,39 @@
   <div class="mid">
     <div id="lamps" class="pro num"><span id="pSig" style="--c:#2ee66b"></span><span id="pDoor" style="--c:#2ee66b"></span><span id="pBrk"></span></div>
     <div id="notches"></div>
+    <div id="steer"><button id="sL"><span>◀</span><i data-bus="왼쪽"></i></button><svg id="wheel" viewBox="-50 -50 100 100" aria-label="핸들"><g id="hw"><circle r="42"/><path d="M-40 4H40M0 4V40"/><circle class="hub" r="12"/></g></svg><button id="sR"><span>▶</span><i data-bus="오른쪽"></i></button></div>
     <p><span>제동</span><span id="score" class="num">0점</span><span>가속</span></p>
   </div>
   <div class="btns">
-    <button id="bDown"><span>▼</span>제동</button>
+    <button id="bDown"><span>▼</span><i data-bus="브레이크">제동</i></button>
     <button id="bUp"><span>▲</span>가속</button>
-    <button id="bEb" class="ebb"><span>■</span>비상</button>
+    <button id="bEb" class="ebb"><span>■</span><i data-bus="급제동">비상</i></button>
   </div>
   <button id="bHorn" class="pro">경적</button>
-  <div id="doors" class="pro" hidden><button id="dL">◀ 왼쪽 문 열기</button><button id="dR">오른쪽 문 열기 ▶</button></div>
+  <div id="doors" class="pro" hidden><button id="dL">◀ 왼쪽 문 열기</button><button id="dR" data-bus="문 열기">오른쪽 문 열기 ▶</button></div>
 </div>
 
 <div id="menu" class="sheet">
   <div class="box">
-    <h1>지하철 운전 시험판</h1>
+    <h1>지하철·버스 운전</h1>
     <p id="about">실제 역간거리와 운행 시간으로 달립니다.</p>
     <div id="lines" class="lines"></div>
-    <div id="mode" class="lines"><button data-pro="">쉬운 운전</button><button data-pro="1">기관사 모드</button></div>
+    <div id="mode" class="lines"><button data-pro="">쉬운 운전</button><button data-pro="1" data-bus="기사 모드">기관사 모드</button></div>
     <p id="how"></p>
-    <label for="from">출발역</label>
+    <label for="from" data-bus="출발 정류장">출발역</label>
     <select id="from"></select>
     <label for="len">운행 구간</label>
     <select id="len"></select>
     <p id="dare" hidden></p>
     <p id="best"></p>
-    <dl class="keys">
+    <dl class="keys road">
+      <dt>가속</dt><dd><kbd>↑</kbd> 누르고 있기</dd>
+      <dt>브레이크</dt><dd><kbd>↓</kbd> 누르고 있기</dd>
+      <dt id="kSteer"></dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+      <dt>급제동</dt><dd><kbd>Space</kbd></dd>
+      <dt>문 열기</dt><dd><kbd>Enter</kbd></dd>
+    </dl>
+    <dl class="keys rail">
       <dt>가속 쪽 한 칸</dt><dd><kbd>↑</kbd> <kbd>W</kbd></dd>
       <dt>제동 쪽 한 칸</dt><dd><kbd>↓</kbd> <kbd>S</kbd></dd>
       <dt>비상 제동</dt><dd><kbd>Space</kbd></dd>
@@ -173,7 +201,7 @@
     </dl>
     <button id="start" class="go" disabled>불러오는 중</button>
     <button id="sound" class="sub">소리 켜짐</button>
-    <p class="credit">지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><br><a href="https://github.com/effortball-cloud/seoul-subway-driver" target="_blank" rel="noopener">소스 코드</a></p>
+    <p class="credit">지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> <br><a href="https://github.com/effortball-cloud/seoul-subway-driver" target="_blank" rel="noopener">소스 코드</a></p>
   </div>
 </div>
 
@@ -186,7 +214,7 @@
       <dt>정차 오차</dt><dd id="cErr" class="num">-</dd>
       <dt>운행 시간</dt><dd id="cTime" class="num">-</dd>
       <dt>승차감</dt><dd id="cRide">-</dd>
-      <dt class="pro">운전 규칙</dt><dd id="cPro" class="pro">-</dd>
+      <dt class="pro rule">운전 규칙</dt><dd id="cPro" class="pro rule">-</dd>
       <dt id="cEvN" hidden></dt><dd id="cEv" hidden></dd>
     </dl>
     <div id="cNext" hidden><b id="cNextN"></b><span id="cNextD"></span></div>
@@ -203,7 +231,7 @@
       <dt>정위치 정차</dt><dd id="eGood" class="num">-</dd>
       <dt>최대 연속</dt><dd id="eCombo" class="num">-</dd>
       <dt>임무 성공</dt><dd id="eWon" class="num">-</dd>
-      <dt class="pro">규칙 위반</dt><dd id="ePro" class="pro num">-</dd>
+      <dt class="pro rule">규칙 위반</dt><dd id="ePro" class="pro num rule">-</dd>
       <dt id="eDareN" hidden>친구 기록</dt><dd id="eDare" class="num" hidden></dd>
       <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
     </dl>

@@ -1,5 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LINES } from './data.js';
+import { BUS } from './data_bus.js';
+import makeBus from './bus.js';
+LINES.push(BUS);
 
 const KMH = 1 / 3.6;
 // 서울 2·4호선 전동차 공칭 제원: 가속 3.0, 상용 제동 3.5, 비상 제동 4.5 km/h/s, 최고 운행 80 km/h. 경의중앙선도 같은 값으로 달린다(어림)
@@ -24,18 +27,22 @@ let line, st, N, geo, OPEN, HIGH, C = LINES[0].color;  // 지금 노선, 역 목
 let side = 1, CARS = 10, PL = 205;  // 우측통행 1·좌측통행 -1, 량 수, 정차 위치에서 승강장 뒤끝까지(m)
 const nx = i => (i + 1) % N;
 function setLine(k) {
-  line = LINES[k]; st = line.st; N = st.length; S.i = 0; C = line.color; geo = GEO[line.id]; side = line.left ? -1 : 1; CARS = line.cars ?? 10; PL = CARS * 20 + 5; cars.count = CARS;
+  bus.hide(); line = LINES[k]; st = line.st; N = st.length; S.i = 0; C = line.color; geo = GEO[line.id]; side = line.left ? -1 : 1; CARS = line.cars ?? 10; PL = CARS * 20 + 5; cars.count = CARS;
+  FLAT = line.bus ? -0.03 : -0.8; ROOM = line.bus ? 30 : 0; POST = line.bus ? 900 : 400; FINE = line.bus ? 2.5 : 5; camera.near = line.bus ? 0.2 : 0.4; camera.updateProjectionMatrix();
+  cars.visible = face.visible = glow.visible = !line.bus; fore.visible = false;
   // 지상 구간은 지도 값 그대로 쓰되 승강장 한가운데서 끊기지 않게 역 끝으로 민다
   OPEN = geo.open.map(([a, b]) => {
     st.forEach((s, i) => { const u = geo.at[i] - PL - 10, v = geo.at[i] + 25; if (u < b && v > a) { if (s.up) { a = Math.min(a, u); b = Math.max(b, v); } else if (geo.at[i] > (a + b) / 2) b = Math.min(b, u); else a = Math.max(a, v); } });
     return [!line.loop && a <= 0 ? -PRE - 100 : a, !line.loop && b > geo.len - 20 ? geo.len + POST + 100 : b];
   });
+  if (line.bus) OPEN = [[-1e4, 1e5]];  // 버스는 끝에서 끝까지 바깥이다
   HIGH = geo.high ?? OPEN;  // 땅 위 구간이 없는 노선은 바깥이 모두 고가
   for (const t of [T.tile, T.psd, T.fence, ...SIDE, face.material.map]) { t.userData.draw(); t.needsUpdate = true; }  // 노선색 띠를 다시 칠한다
   document.documentElement.style.setProperty('--line', C); win = null;
 }
 
-const PRE = 300, POST = 400;  // 출발역 뒤·도착역 앞으로 더 그리는 길이(m)
+const PRE = 300; let POST = 400;  // 출발역 뒤·도착역 앞으로 더 그리는 길이(m)
+let FLAT = -0.8, ROOM = 0, FINE = 5;  // 땅 위 선로 옆 땅 높이, 찻길 폭만큼 더 비우는 거리, 띠를 나누는 길이(m)
 let path, orig, toS;
 function track(q) {  // 노선 거리 q(m)의 실제 자리 [동, 북]. 10 m 간격 점을 매끈하게 잇는다
   const P = geo.path, n = P.length / 2, f = q / geo.step, i = Math.floor(f), t = f - i;
@@ -228,9 +235,9 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 // 선로를 따라가는 띠 여러 장을 한 덩어리로. 모서리는 [선로 중심에서 옆으로(m, 승강장 쪽 +. 좌측통행 노선은 통째로 뒤집힌다), 높이(m)] 또는 s를 받아 그걸 돌려주는 함수
 function ribbon(s0, s1, m, quads) {
   if (s1 - s0 < 0.01) return;
-  const pos = [], uv = [], idx = [], col = [], n = Math.ceil((s1 - s0) / 5);
+  const pos = [], uv = [], idx = [], col = [], n = Math.ceil((s1 - s0) / FINE);
   for (const [ea, eb, u0 = 0, u1 = 1] of quads) for (let k = 0; k <= n; k++) {
-    const s = Math.min(s0 + k * 5, s1), p = pt(s), c = Math.cos(p.h) * side, sn = Math.sin(p.h) * side;
+    const s = Math.min(s0 + k * FINE, s1), p = pt(s), c = Math.cos(p.h) * side, sn = Math.sin(p.h) * side;
     const a = typeof ea === 'function' ? ea(s) : ea, b = typeof eb === 'function' ? eb(s) : eb;
     if (k) { const i = pos.length / 3; idx.push(i - 2, i - 1, i, i, i - 1, i + 1); }
     const la = warp(s, a[0]), lb = warp(s, b[0]);
@@ -279,7 +286,7 @@ function shape(P, water) {  // P: 만들 범위의 선로 점 [동, 북, 거리]
   const ramp = geo.high ? 200 : 420, lv = [];
   const each = (x, y, d, fn) => { for (let k = Math.max(0, Math.ceil((y - d - y0) / CELL)); k <= Math.min(ny - 1, (y + d - y0) / CELL); k++) for (let i = Math.max(0, Math.ceil((x - d - x0) / CELL)); i <= Math.min(nx - 1, (x + d - x0) / CELL); i++) fn(k * nx + i, Math.hypot(x0 + i * CELL - x, y0 + k * CELL - y)); };
   P.forEach(([x, y, q], j) => {
-    const hi = spanOf(HIGH, q), open = spanOf(OPEN, q); let top = -0.8, hill = 0;
+    const hi = spanOf(HIGH, q), open = spanOf(OPEN, q); let top = FLAT, hill = 0;
     if (hi) top += (GROUND - top) * smooth(40, ramp, Math.min(q - hi[0], hi[1] - q));
     if (!open && geo.high) {  // 역이 없는 터널 위는 산. 높이는 터널 길이로 어림
       const m0 = Math.max(...OPEN.map(o => o[1]).filter(b => b <= q)), m1 = Math.min(...OPEN.map(o => o[0]).filter(a => a >= q)), t = Math.min(q - m0, m1 - q);
@@ -292,7 +299,7 @@ function shape(P, water) {  // P: 만들 범위의 선로 점 [동, 북, 거리]
   });
   for (let n = 0; n < h.length; n++) if (who[n] >= 0) { const [top, hill] = lv[who[n]], d = near[n]; h[n] = GROUND + (top + hill * (1 - smooth(60, 650, d)) - GROUND) * (1 - smooth(500, WIDE, d)); }
   for (let t = 0; t < 2; t++) { const g = h.slice(); for (let n = nx + 1; n < h.length - nx - 1; n++) if (who[n] >= 0) g[n] = (h[n] * 4 + (h[n - 1] + h[n + 1] + h[n - nx] + h[n + nx]) * 2 + h[n - nx - 1] + h[n - nx + 1] + h[n + nx - 1] + h[n + nx + 1]) / 16; h = g; }
-  for (let n = 0; n < h.length; n++) if (free[n] < 75) h[n] = Math.min(h[n], -0.8);
+  for (let n = 0; n < h.length; n++) if (free[n] < 75) h[n] = Math.min(h[n], FLAT);
   for (const W of water) {  // 큰 강은 GROUND 로 판다. 물가 60 m 까지 낮아 선로 쪽이 둑이 된다
     const row = Array.from({ length: ny }, () => []);
     W.forEach(([ax, ay], j) => {
@@ -316,7 +323,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
   const quad = (b, ...v) => { const n = b.p.length / 3; for (const [x, y, z, u, w, c] of v) { b.p.push(x, y, -z); b.u.push(u, w); if (c) b.c.push(...c); } b.i.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   const slab = (b, pts, y, c, k) => { const v = pts.map(p => new THREE.Vector2(...p)), n = b.p.length / 3; for (const [x, z] of pts) { b.p.push(x, y ?? rise(x, z), -z); b.u.push(x / k, z / k); if (c) b.c.push(...c); } for (const f of THREE.ShapeUtils.triangulateShape(v, [])) b.i.push(...f.map(j => j + n)); };
   const pairs = (a, k = 1) => Array.from({ length: a.length / 2 }, (_, i) => [a[i * 2] * k, a[i * 2 + 1] * k]);
-  const all = pairs(geo.path).map((p, i) => [...p, i * geo.step]), part = all.filter(p => p[2] >= q0 && p[2] <= q1), near = part.filter(p => spanOf(OPEN, p[2]));
+  const all = pairs(geo.path).map((p, i) => [...p, i * geo.step]).filter(p => p[2] % 10 === 0), part = all.filter(p => p[2] >= q0 && p[2] <= q1), near = part.filter(p => spanOf(OPEN, p[2]));
   if (!near.length) return;
   const reach = new Set(near.flatMap(p => { const a = Math.floor(p[0] / 500), b = Math.floor(p[1] / 500); return Array.from({ length: 25 }, (_, k) => `${a + k % 5 - 2},${b + (k / 5 | 0) - 2}`); }));
   const seen = (a, from = 0, k = 1) => { for (let i = from; i < a.length; i += 2) if (reach.has(`${Math.floor(a[i] * k / 500)},${Math.floor(a[i + 1] * k / 500)}`)) return true; return false; };
@@ -337,8 +344,8 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
   for (let n = 2 * cols + 2; n < lie.length - 2 * cols - 2; n++) if (land.who[n] >= 0) { let c = 0; for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) c += crowd[n + a * cols + b]; green[n] = 1 - smooth(1, 12, c); }  // 건물이 드문 곳은 풀밭
   for (let n = 0; n < lie.length - cols - 1; n++) {
     const c = [n, n + 1, n + cols + 1, n + cols]; if (c.some(k => land.who[k] < 0)) continue;
-    const xs = c.map(k => gx + k % cols * CELL), ys = c.map(k => gy + Math.floor(k / cols) * CELL), high = c.some(k => lie[k] > -0.7);
-    const up = high && !land.cut[n], y = c.map(k => up ? lie[k] : Math.min(lie[k], -0.8));
+    const xs = c.map(k => gx + k % cols * CELL), ys = c.map(k => gy + Math.floor(k / cols) * CELL), high = c.some(k => lie[k] > FLAT + 0.1);
+    const up = high && !land.cut[n], y = c.map(k => up ? lie[k] : Math.min(lie[k], FLAT));
     quad(up ? hill : e, ...c.map((k, j) => [xs[j], y[j], ys[j], xs[j] / 14, ys[j] / 14]));
     if (!up && c.some(k => green[k] > 0)) quad(field, ...c.map((k, j) => [xs[j], y[j], ys[j], xs[j] / 9, ys[j] / 9, [1, 1, 1, green[k] ?? 0]]));
     if (high) for (let t = 0; t < 7; t++) { const x = xs[0] + r() * CELL, y = ys[0] + r() * CELL, v = rise(x, y); if (v > 1 && land.near[n] < 650 && gap(x, y) > 14) tree.push([x, v - 0.3, y, 6 + r() * 6]); }
@@ -377,8 +384,8 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
       let i = 1; while (S[i] < d) i++;
       const t = (d - S[i - 1]) / (S[i] - S[i - 1]), x = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, z = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t; if (!around(x, z)) continue;
       const ux = (P[i][0] - P[i - 1][0]) / (S[i] - S[i - 1]), uz = (P[i][1] - P[i - 1][1]) / (S[i] - S[i - 1]), h = T[i - 1] + (T[i] - T[i - 1]) * t, up = T[i] > H[i] || T[i - 1] > H[i - 1]; if (!up && h > 0) continue;
-      if (!up && gap(x, z) > 20) for (const f of [-1, 1]) if (r() < 0.55) tree.push([x + uz * f * (w / 2 + 2), h, z - ux * f * (w / 2 + 2), 6 + r() * 4]);
-      if (r() < 0.6 && autos.length < 1800) { const f = r() < 0.5 ? -1 : 1, q = f * w * (0.12 + 0.28 * r()), cx = x + uz * q, cz = z - ux * q; if (gap(cx, cz) > (up && (h > 7 || !wide(cx, cz)) ? h > 7 ? 0 : 5 : 15)) autos.push([cx, h, cz, Math.atan2(ux, uz) + (f < 0 ? Math.PI : 0)]); }
+      if (!up && gap(x, z) > 20 + ROOM) for (const f of [-1, 1]) if (r() < 0.55) tree.push([x + uz * f * (w / 2 + 2), h, z - ux * f * (w / 2 + 2), 6 + r() * 4]);
+      if (r() < 0.6 && autos.length < 1800) { const f = r() < 0.5 ? -1 : 1, q = f * w * (0.12 + 0.28 * r()), cx = x + uz * q, cz = z - ux * q; if (gap(cx, cz) > (up && (h > 7 || !wide(cx, cz)) ? h > 7 ? 0 : 5 : 15) + ROOM) autos.push([cx, h, cz, (f < 0 ? Math.PI : 0) - Math.atan2(ux, uz)]); }
     }
   }
   const yard = bag(), iron = bag();  // 옆에 나란한 다른 선로: 바닥 그림에서 선로 하나 폭만 쓴다
@@ -392,7 +399,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
 
   for (const P of lawns) {  // 공원 나무
     const bx = P.map(p => p[0]), by = P.map(p => p[1]), u0 = Math.min(...bx), v0 = Math.min(...by), w = Math.max(...bx) - u0, h = Math.max(...by) - v0, n = Math.min(260, w * h / 350);
-    for (let k = 0; k < n; k++) { const x = u0 + r() * w, y = v0 + r() * h; let on = false; P.forEach(([px, py], i) => { const [qx, qy] = P[(i + 1) % P.length]; if (py > y !== qy > y && x < (qx - px) * (y - py) / (qy - py) + px) on = !on; }); if (on && around(x, y) && gap(x, y) > 20) tree.push([x, rise(x, y), y, 5 + r() * 7]); }
+    for (let k = 0; k < n; k++) { const x = u0 + r() * w, y = v0 + r() * h; let on = false; P.forEach(([px, py], i) => { const [qx, qy] = P[(i + 1) % P.length]; if (py > y !== qy > y && x < (qx - px) * (y - py) / (qy - py) + px) on = !on; }); if (on && around(x, y) && gap(x, y) > 20 + ROOM) tree.push([x, rise(x, y), y, 5 + r() * 7]); }
   }
   for (const [, kind, ...a] of homes) if (kind === 0) for (const [x, y] of pairs(a, 0.1)) {  // 아파트 단지 나무
     const q = r() * 6.3, d = 5 + r() * 9, u = x + Math.cos(q) * d, v = y + Math.sin(q) * d; if (r() < 0.6 && around(u, v) && gap(u, v) > 20) tree.push([u, rise(u, v), v, 5 + r() * 6]);
@@ -525,7 +532,7 @@ function build() {
   const open = ends.map(([a, b]) => [Math.max(a, s0), Math.min(b, s1)]), tun = open.reduce(minus, [[s0, s1]]);
   const halts = [[0, seg], [L, st[j]]], isles = halts.filter(([, x]) => x.isl).map(([q]) => q), sides = halts.filter(([, x]) => !x.isl).map(([q]) => [q - PL, q + 10]);
   gap = s => isles.reduce((v, q) => Math.max(v, GAP * smooth(q - PL - FAN, q - PL, s) * (1 - smooth(q + 10, q + 10 + FAN, s))), 0);
-  const high = geo.high ? HIGH.map(([a, b]) => [Math.max(toS(a), s0), Math.min(toS(b), s1)]).filter(([a, b]) => b > a) : open, low = high.reduce(minus, open);
+  const high = geo.high ? HIGH.map(([a, b]) => [Math.max(toS(a), s0), Math.min(toS(b), s1)]).filter(([a, b]) => b > a) : open, low = line.bus ? [] : high.reduce(minus, open);
   const lie = (s, lat) => { const p = pt(s, lat); return rise(p.x + orig[0], orig[1] - p.z); };  // 선로 옆 그 자리의 땅 높이
   dayAt = s => ends.reduce((v, [a, b]) => Math.max(v, smooth(a - 60, a, s) * (1 - smooth(b - 5, b + 50, s))), 0);
   lampAt = (s, lat) => {
@@ -564,7 +571,7 @@ function build() {
     ribbon(a, b, M.wall, [[[2.7, 0], [2.7, 5.2]], [[-6.9, 0], [-6.9, 5.2]]]);
     ribbon(a, b, M.cap, [[[2.2, 0.55], [2.7, 0.55]], [[2.2, 0], [2.2, 0.55]], [[-6.4, 0.55], [-6.9, 0.55]], [[-6.4, 0], [-6.4, 0.55]]]);
   }
-  for (const [a, b] of open) {
+  if (!line.bus) for (const [a, b] of open) {
     bed(a, b, M.deck, true);
     ribbon(a, b, M.railO, rails(0, 0.17)); ribbon(a, b, M.webO, rails(0.01, 0.165, 0.09));
     const sag = s => { const u = ((s % 50) + 50) % 50 / 50; return 5.75 + 3.2 * (u - 0.5) ** 2; };  // 조가선은 전주 사이에서 처진다
@@ -603,6 +610,7 @@ function build() {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 5.2), bright({ color: 0xe9f2f8, transparent: true })), p = pt(m - d * 0.6, -2.1);
     g.position.set(p.x, 2.6, p.z); g.rotation.y = -p.h; world.add(g); glares.push([g, m, d]);
   }
+  if (line.bus) { S.lims = []; S.sigs = []; S.heads = []; return bus.build(); }
   station(0, S.i, seg);
   station(L, j, st[j]);
   S.zone = [L * 0.45, L * 0.45 + 250]; S.lims = []; S.sigs = []; S.heads = [];
@@ -712,7 +720,8 @@ const EV = {
   coast: ['전기 아끼기', `가속은 모두 합쳐 ${POWER}초까지만 쓰세요`],
   lead: ['앞차 간격', '앞차가 다음 역에 서 있습니다. 빨간 신호 앞에서 기다리세요'],  // 기관사 모드에서만
 };
-const evHow = e => EV[e][1] + (S.pro && e === 'slow' ? '. 표지 300 m 앞부터 경적도 울리세요' : '');
+const evOf = e => (line.bus ? bus.EV : EV)[e];
+const evHow = e => evOf(e)[1] + (S.pro && !line.bus && e === 'slow' ? '. 표지 300 m 앞부터 경적도 울리세요' : '');
 function quick(L) {  // P4로 달리고 B5로 세울 때 걸리는 시간. 지연 회복 목표를 정하는 데 쓴다
   const b = BRK * 5 / 7; let v = 0, s = 0, t = 0;
   while (s + v * v / 2 / b < L) { v = Math.min(VMAX - 3 * KMH, v + ACC * Math.min(1, VBASE / Math.max(v, 0.1)) * 0.1); s += v * 0.1; t += 0.1; }
@@ -722,7 +731,7 @@ const target = seg => Math.round(quick(seg.dist) * 1.12 + 4);
 function makePlan(i, n, seed = Math.random() * 1e9 | 0) {  // 구간마다 임무를 뽑는다. 첫 구간은 몸풀기라 없다. 씨앗이 같으면 임무도 같다
   let was; const r = rng(seed);
   return Array.from({ length: n }, (_, k) => {
-    const g = st[i], can = [g.dist >= 900 && 'slow', target(g) <= g.time - 5 && 'fast', st[nx(i)].up && 'rain', S.pro ? g.dist >= 900 && 'lead' : g.dist >= 1000 && 'coast'].filter(e => e && e !== was);
+    const g = st[i], can = (line.bus ? bus.events(i, g) : [g.dist >= 900 && 'slow', target(g) <= g.time - 5 && 'fast', st[nx(i)].up && 'rain', S.pro ? g.dist >= 900 && 'lead' : g.dist >= 1000 && 'coast']).filter(e => e && e !== was);
     i = nx(i);
     return was = k && can.length && r() < 0.75 ? can[Math.floor(r() * can.length)] : null;
   });
@@ -775,6 +784,7 @@ function horn() {
 const limit = () => limAt(S.s, lims());
 const held = () => S.atc ? Math.min(S.notch, limit() ? -7 : -8) : S.notch;  // 실제로 걸리는 노치. 정지 신호를 넘으면 비상 제동
 function step(dt) {
+  if (line.bus) return bus.step(dt);
   if (S.moved) S.ot += dt;
   if (S.phase === 'doors' && (S.wait -= dt) <= 0) { next(); S.phase = 'run'; }  // 문이 다 닫혀야 움직일 수 있다
   if (S.phase !== 'run') return;
@@ -810,40 +820,42 @@ function step(dt) {
 function arrive(err) {
   const late = S.t - S.ref, e = Math.abs(err);
   // 정차 60(±0.5 m 만점, 3 m에서 0) + 정시 30(±15초 만점) + 승차감 10
-  const stop = err > 3 ? 0 : Math.round(60 * clamp(1 - (e - 0.5) / 2.5, 0, 1));
+  const stop = line.bus ? bus.score(err) : err > 3 ? 0 : Math.round(60 * clamp(1 - (e - 0.5) / 2.5, 0, 1));
   // 기준 시간을 바꾼 임무에서는 일찍 와도 감점하지 않는다
   const time = Math.round(30 * clamp(1 - ((S.ref !== st[S.i].time ? late : Math.abs(late)) - 15) / 30, 0, 1));
   // 연속 정위치: 1 m 안에 세울 때마다 5점씩 늘어 최대 +25. 임무 성공 +20
-  const good = e <= 1; S.combo = good ? S.combo + 1 : 0; S.good += good; S.best = Math.max(S.best, S.combo);
+  const good = line.bus ? bus.good(err) : e <= 1; S.combo = good ? S.combo + 1 : 0; S.good += good; S.best = Math.max(S.best, S.combo);
   const chain = good ? 5 * Math.min(S.combo - 1, 5) : 0;
-  const ok = err <= 3 && { slow: !S.fail && (!S.pro || S.horned), fast: late <= 0, rain: good, coast: S.pow <= POWER, lead: !S.fail }[S.ev];
+  const ok = (line.bus || err <= 3) && { soft: !S.fail, slow: !S.fail && (!S.pro || line.bus || S.horned), fast: late <= 0, rain: good, coast: S.pow <= POWER, lead: !S.fail }[S.ev];
   if (S.ev) { S.tried++; S.won += +!!ok; }
   const pts = Math.max(0, stop + time + (S.rough ? 0 : 10) + chain + (ok ? BONUS : 0) - 10 * S.viol);  // 규칙을 어길 때마다 -10
   if (!lastSeg()) setTimeout(cover, 60, nx(S.i));  // 결과를 보는 동안 다음 풍경을 만들어 출발이 끊기지 않게 한다
   S.total += pts; S.stops++; S.log.push([st[nx(S.i)].name, e]); S.phase = 'dwell'; S.last = { err, late, pts, ok, chain };
-  if (snd) { arriveSnd(snd, snd.c.currentTime, err <= 3); if (good) jingle(snd, snd.c.currentTime + 0.1); }
+  if (snd) { arriveSnd(snd, snd.c.currentTime, line.bus || err <= 3); if (good) jingle(snd, snd.c.currentTime + 0.1); }
   $('cName').textContent = `${st[nx(S.i)].name} 도착`;
   $('cPts').textContent = pts;
   $('cGood').hidden = !good; $('cGood').textContent = S.combo > 1 ? `정위치 ${S.combo}연속 +${chain}` : '정위치';
   $('cEv').hidden = $('cEvN').hidden = !S.ev;
-  if (S.ev) { $('cEvN').textContent = EV[S.ev][0]; $('cEv').textContent = ok ? `성공 +${BONUS}` : '실패'; $('cEv').className = ok ? 'win' : 'late'; }
+  if (S.ev) { $('cEvN').textContent = evOf(S.ev)[0]; $('cEv').textContent = ok ? `성공 +${BONUS}` : '실패'; $('cEv').className = ok ? 'win' : 'late'; }
   const up = !lastSeg() && S.plan[S.k + 1];
-  $('cNext').hidden = !up; if (up) { $('cNextN').textContent = `다음 구간 임무: ${EV[up][0]}`; $('cNextD').textContent = evHow(up); }
-  $('depart').textContent = lastSeg() ? '운행 결과 보기' : '출입문 닫고 출발';
-  $('cErr').textContent = err > 3 ? `${e.toFixed(1)} m 지나쳐 문을 못 엽니다` : `${e.toFixed(2)} m ${err >= 0 ? '지나침' : '못 미침'}`;
+  $('cNext').hidden = !up; if (up) { $('cNextN').textContent = `다음 구간 임무: ${evOf(up)[0]}`; $('cNextD').textContent = evHow(up); }
+  $('depart').textContent = lastSeg() ? '운행 결과 보기' : line.bus ? '문 닫고 출발' : '출입문 닫고 출발';
+  $('cErr').textContent = line.bus ? `앞뒤 ${e.toFixed(1)} m · 연석 ${Math.max(0, bus.B.gap).toFixed(1)} m` : err > 3 ? `${e.toFixed(1)} m 지나쳐 문을 못 엽니다` : `${e.toFixed(2)} m ${err >= 0 ? '지나침' : '못 미침'}`;
   $('cTime').textContent = `${clock(S.t)} · 기준 ${clock(S.ref)}`;
-  $('cRide').textContent = S.rough ? '급제동 있음' : '좋음';
-  $('cPro').textContent = S.viol ? `${S.viol}번 어김 -${10 * S.viol}` : '모두 지킴'; $('cPro').className = S.viol ? 'pro late' : 'pro';
+  $('cRide').textContent = S.rough ? line.bus ? '급하게 움직임' : '급제동 있음' : '좋음';
+  $('cPro').textContent = S.viol ? `${S.viol}번 어김 -${10 * S.viol}` : '모두 지킴'; $('cPro').className = S.viol ? 'pro rule late' : 'pro rule';
   $('card').hidden = false;
 }
 
 function next() {  // 다음 구간으로. 멈춘 자리의 오차는 그대로 가져간다
+  if (line.bus) bus.shift(st[S.i].dist);
   S.s -= st[S.i].dist; S.i = nx(S.i); S.k++;
   begin();
 }
 function begin() {
   S.t = S.pow = S.viol = S.over = S.bt = S.warn = S.clear = 0; S.moved = S.said = S.rough = S.atc = S.fail = S.wrong = S.horned = false; S.ev = S.plan[S.k];
   build();
+  if (line.bus) { bus.begin(); if (S.sound) [...bus.notice(), '3217/doors'].forEach(clip); return; }
   S.ref = S.ev === 'fast' ? target(st[S.i]) : st[S.i].time + (S.ev === 'slow' || S.ev === 'coast' ? 15 : 0);  // 천천히 가는 임무는 시간을 더 준다
   if (S.pro) {  // 제한속도를 지키면 기준 시간에 못 닿는 구간은 닿을 만큼 늘린다
     const t = pace(); S.ref = Math.max(S.ref, Math.ceil(t.at(-1) * (S.ev === 'fast' ? 1.03 : 1)));
@@ -878,14 +890,14 @@ function finish() {
 
 // ── 결과 카드와 친구 도전 ──
 // 도전 링크: #c=노선.출발역.구간.기관사 모드.임무 씨앗.점수. 서버가 없어 점수는 고쳐 쓸 수 있다
-const [, ...code] = location.hash.match(/^#c=(\d{1,3})\.(\d{1,3})\.([05])\.([01])\.(\d{1,9})\.(\d{1,5})$/) ?? [], sent = code.map(Number);
+const [, ...code] = location.hash.match(/^#c=(\d{1,4})\.(\d{1,3})\.([05])\.([01])\.(\d{1,9})\.(\d{1,5})$/) ?? [], sent = code.map(Number);
 let dare = code.length ? { k: LINES.findIndex(l => l.id === sent[0]), from: sent[1], len: sent[2], pro: sent[3] === 1, seed: sent[4], score: sent[5] } : null;
 if (dare && !(dare.k >= 0 && dare.from < LINES[dare.k].st.length - !LINES[dare.k].loop)) dare = null;
 const dared = () => dare && want === dare.k && +$('from').value === dare.from && +$('len').value === dare.len && S.pro === dare.pro ? dare : null;  // 지금 고른 코스가 도전받은 코스일 때만
 const cm = e => e === Infinity ? '통과' : e < 1 ? `${Math.round(e * 100)} cm` : `${e.toFixed(1)} m`;
 const home = location.origin + location.pathname;
 async function sendLink() {
-  const url = `${home}#c=${line.id}.${$('from').value}.${$('len').value}.${+S.pro}.${S.seed}.${S.total}`, text = `지하철 운전에서 ${S.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
+  const url = `${home}#c=${line.id}.${$('from').value}.${$('len').value}.${+S.pro}.${S.seed}.${S.total}`, text = `${line.bus ? '버스' : '지하철'} 운전에서 ${S.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, text, url }).catch(() => {});  // 보내기 창을 닫은 것은 오류가 아니다
   try { await navigator.clipboard.writeText(url); $('bLink').textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); }
 }
@@ -895,21 +907,21 @@ function drawCard() {  // 1080×1350 그림. 배경은 마지막 역에 서 있�
   const put = (t, x, y, color = '#fff', align = 'left', max) => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y, max); };
   draw(); const v = renderer.domElement, k = Math.max(W / v.width, H / v.height); g.drawImage(v, (W - v.width * k) / 2, (H - v.height * k) / 2, v.width * k, v.height * k);
   shade(g, 0, 0, W, H, true, [0, 'rgba(8,10,12,0.5)'], [0.45, 'rgba(8,10,12,0.62)'], [1, 'rgba(8,10,12,0.92)']); box(g, C, 0, 0, W, 18);
-  F(800, 38); put(`${line.name}${S.pro ? ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
+  F(800, 38); put(`${line.name}${S.pro ? line.bus ? ' 기사 모드' : ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
   F(800, 64); put(`${st[+$('from').value].name} → ${st[nx(S.i)].name}`, 80, 204, '#fff', 'left', W - 160);
   F(900, 330); put($('eGrade').textContent, 70, 530, '#ffb020');
   F(800, 120); put(`${S.total}점`, W - 80, 440, '#fff', 'right'); F(700, 38); put(`정위치 ${S.good} / ${S.stops}`, W - 80, 508, '#aeb6bf', 'right');
   const top = [...S.log].sort((a, b) => a[1] - b[1])[0], rows = S.log.length > 5 ? [...S.log].sort((a, b) => a[1] - b[1]).slice(0, 5) : S.log;
   g.fillStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.roundRect(80, 600, W - 160, 190, 28); g.fill();
-  F(700, 36); put('가장 정확히 세운 역', 120, 662, '#aeb6bf'); F(800, 76); put(top[0], 120, 750, '#fff', 'left', 520); put(cm(top[1]), W - 120, 750, '#3ddc84', 'right');
+  F(700, 36); put(`가장 정확히 세운 ${line.bus ? '정류장' : '역'}`, 120, 662, '#aeb6bf'); F(800, 76); put(top[0], 120, 750, '#fff', 'left', 520); put(cm(top[1]), W - 120, 750, '#3ddc84', 'right');
   rows.forEach(([n, e], j) => { const y = 862 + j * 70; F(700, 42); put(n, 120, y, '#e3e7eb', 'left', 560); put(cm(e), W - 120, y, e <= 1 ? '#3ddc84' : e <= 3 ? '#fff' : '#ff6b6b', 'right'); });
-  box(g, 'rgba(255,255,255,0.15)', 80, 1210, W - 160, 2); F(800, 38); put('지하철 운전 시험판', 80, 1272); F(600, 28); put(home.replace(/^https?:\/\/|\/$/g, ''), 80, 1314, '#aeb6bf');
+  box(g, 'rgba(255,255,255,0.15)', 80, 1210, W - 160, 2); F(800, 38); put(document.title, 80, 1272); F(600, 28); put(home.replace(/^https?:\/\/|\/$/g, ''), 80, 1314, '#aeb6bf');
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
 }
 let cardFile;
 async function openCard() {
   const b = await drawCard(); if (!b) return;
-  cardFile = new File([b], 'subway-result.jpg', { type: 'image/jpeg' });
+  cardFile = new File([b], line.bus ? 'bus-result.jpg' : 'subway-result.jpg', { type: 'image/jpeg' });
   URL.revokeObjectURL($('shot').src); $('shot').src = URL.createObjectURL(b); $('cardView').hidden = false;
 }
 function sendCard() {
@@ -919,7 +931,7 @@ function sendCard() {
 function depart() {
   if (lastSeg()) return finish();
   $('card').hidden = true;
-  if (S.last.err > 3) { next(); S.phase = 'run'; return; }  // 문을 못 열었으면 닫을 문도 없다
+  if (S.last.err > 3 && !line.bus) { next(); S.phase = 'run'; return; }  // 문을 못 열었으면 닫을 문도 없다
   S.phase = 'doors'; S.wait = DOOR_WAIT;
   if (snd) departSnd(snd, snd.c.currentTime);
 }
@@ -928,6 +940,7 @@ function start() {
   if (!GEO[LINES[want].id]) return pick(want);  // 지도 받기에 실패한 뒤 다시 누른 것
   const i = +$('from').value, rest = line.loop ? N : N - 1 - i;
   Object.assign(S, { i, s: 0, v: 0, a: 0, notch: -4, total: 0, stops: 0, k: 0, combo: 0, best: 0, good: 0, won: 0, tried: 0, broke: 0, log: [], phase: 'run' });
+  if (line.bus) bus.reset();
   S.seed = dared()?.seed ?? (Math.random() * 1e9 | 0); S.plan = makePlan(i, Math.min(+$('len').value || rest, rest), S.seed);
   begin(); $('menu').hidden = $('end').hidden = true;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -937,7 +950,7 @@ function start() {
   }
 }
 function notch(d) {
-  if (S.phase !== 'run') return;
+  if (S.phase !== 'run' || line.bus) return;
   const was = S.notch;
   S.notch = d === 'eb' ? -8 : clamp(S.notch + d, -8, 4);
   if (was < 0 && S.notch >= 0 && S.v === 0) air();  // 정차 중 제동을 풀 때
@@ -969,6 +982,7 @@ function makeSound(c, buf) {
 }
 function drive(sn, t) {  // 매 프레임: 지금 속도·가속도에 소리를 맞춘다
   const k = S.v / VMAX, set = (p, x) => p.setTargetAtTime(x, t, 0.06), duck = t < sayEnd ? 0.4 : 1;  // 방송이 나오는 동안 줄인다
+  if (line.bus) return bus.drive(sn, t, duck);
   set(sn.bed.g, duck * (0.015 + 0.5 * k ** 1.4) * (1 - 0.45 * dayAt(S.s)));  // 바깥에서는 울림이 줄어든다
   set(sn.bed.f, 250 + 7000 * k ** 1.2); set(sn.rate, 0.6 + 0.45 * k);
   set(sn.motor.g, duck * 0.02 * Math.min(1, Math.abs(S.a) / ACC) * Math.min(1, S.v / 2));
@@ -998,7 +1012,7 @@ function hornSnd(sn, t) {  // 경적. 실제 녹음이 아니라 직접 만든 �
 }
 const jingle = (sn, t) => chime(sn, t, [784, 988, 1175], 0.11);  // 정위치에 세웠을 때
 const arriveSnd = (sn, t, open) => { hiss(sn, t); if (open) shot(sn, 'open', t + 0.7, DOOR_VOL); };  // 멈춤 → 공기 빠짐 → 문 열림
-const departSnd = (sn, t) => { say(['ko-close']); chime(sn, t + 1.6); shot(sn, 'close', t + 2.6, DOOR_VOL); };  // 방송 → 알림음 → 문 닫힘
+const departSnd = (sn, t) => { say([line.bus ? '3217/doors' : 'ko-close']); chime(sn, t + 1.6); shot(sn, 'close', t + 2.6, DOOR_VOL); };  // 방송 → 알림음 → 문 닫힘
 let snd, ctx;
 const air = () => { if (snd) hiss(snd, snd.c.currentTime); };
 const wake = () => { if (ctx) ctx[S.sound && !document.hidden ? 'resume' : 'suspend'](); };
@@ -1034,12 +1048,16 @@ const best = () => { const b = store.get(course()); $('best').textContent = b ? 
 function setMode(pro) {
   S.pro = pro; document.body.classList.toggle('pro', pro);
   for (const b of $('mode').children) b.setAttribute('aria-pressed', !!b.dataset.pro === pro);
-  $('how').textContent = pro ? '곡선 제한속도와 신호를 지키고 출입문도 직접 엽니다.' : '가속과 제동으로 역에 맞춰 세웁니다.';
+  const on = !!LINES[want].bus; document.body.classList.toggle('bus', on);
+  for (const e of document.querySelectorAll('[data-bus]')) { e.dataset.rail ??= e.textContent; e.textContent = on ? e.dataset.bus : e.dataset.rail; }  // 버스에서는 말이 다르다
+  $('kSteer').textContent = pro ? '핸들' : '차로 바꾸기';
+  $('how').textContent = on ? pro ? '핸들까지 직접 돌립니다. 연석과 중앙선을 조심하세요.' : '핸들은 스스로 돕니다. 가속과 브레이크로 신호를 지키며 정류장에 세웁니다.' : pro ? '곡선 제한속도와 신호를 지키고 출입문도 직접 엽니다.' : '가속과 제동으로 역에 맞춰 세웁니다.';
 }
 $('gauge').innerHTML = Array.from({ length: 21 }, (_, k) => `<path d="M0-${k % 2 ? 46 : 43}V-49" transform="rotate(${k * 12 - 120})"/>` + (k % 4 ? '' : `<text transform="rotate(${k * 12 - 120}) translate(0 -34) rotate(${120 - k * 12})">${k * 5}</text>`)).join('') + '<path id="gLim" d="M0-42L-5-52H5Z"/><path id="gV" d="M-1.6 0L0-42L1.6 0Z"/><circle r="4"/>';
 let want = 0;  // 지금 고른 노선
 async function pick(k) {
   want = k; for (const b of $('lines').children) b.setAttribute('aria-pressed', +b.dataset.k === k);
+  setMode(S.pro);
   const id = LINES[k].id, go = (t, off) => { $('start').textContent = t; $('start').disabled = $('from').disabled = $('len').disabled = off; };
   if (!GEO[id]) {
     go('노선 지도 받는 중', true);
@@ -1047,11 +1065,11 @@ async function pick(k) {
     catch (e) { console.warn('노선 지도를 못 받았습니다', e); if (want === k) { go('다시 받기', false); $('from').disabled = $('len').disabled = true; } return; }
     if (want !== k) return;  // 받는 사이에 다른 노선을 골랐다
   }
-  go('운전 시작', false); setLine(k);
-  $('about').textContent = geo.high ? '거리는 지도로 쟀고 시간은 어림입니다.' : '실제 역간거리와 운행 시간으로 달립니다.';
-  Object.assign(S, { s: 0, v: 0, t: 0, k: 0, total: 0, combo: 0, plan: [null], ev: null, ref: st[0].time, moved: false }); build();
+  go('운전 시작', false); setLine(k); if (line.bus) bus.reset();
+  $('about').textContent = line.bus ? '실제 길과 정류장 자리로 달립니다. 신호와 차량은 어림입니다.' : geo.high ? '거리는 지도로 쟀고 시간은 어림입니다.' : '실제 역간거리와 운행 시간으로 달립니다.';
+  Object.assign(S, { s: 0, v: 0, t: 0, k: 0, total: 0, combo: 0, plan: [null], ev: null, ref: st[0].time ?? 0, moved: false }); build();
   $('from').innerHTML = (line.loop ? st : st.slice(0, -1)).map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
-  $('len').innerHTML = `<option value="5">5개 역</option><option value="0">${line.loop ? '한 바퀴' : `${st[N - 1].name}까지`}</option>`;
+  $('len').innerHTML = `<option value="5">5개 ${line.bus ? '정류장' : '역'}</option><option value="0">${line.loop ? '한 바퀴' : `${st[N - 1].name}까지`}</option>`;
   best();
 }
 function evText(left) {  // 화면 위 임무 표시줄
@@ -1065,6 +1083,7 @@ function evText(left) {  // 화면 위 임무 표시줄
 }
 
 function hud() {
+  if (line.bus) return bus.hud();
   const left = st[S.i].dist - S.s, rem = S.ref - S.t;
   $('speed').textContent = Math.round(S.v / KMH);
   $('next').textContent = st[nx(S.i)].name;
@@ -1108,7 +1127,7 @@ function draw() {
   scene.fog.near = 12 + (120 - 80 * wet) * day; scene.fog.far = 330 + (2500 - 1500 * wet) * day;
   skyM.color.setScalar(day).lerp(scene.background, wet * 0.85); hillM.color.setScalar(day).lerp(scene.background, 0.7 * wet);
   const p = pt(S.s);
-  camera.position.set(p.x, 2.6, p.z); camera.rotation.set(0, -p.h, 0);
+  if (line.bus) bus.draw(camera); else { camera.position.set(p.x, 2.6, p.z); camera.rotation.set(0, -p.h, 0); }
   const shut = x => x.up && !x.low, roof = (S.s < 10 && shut(st[S.i])) || (S.s > L - PL && shut(st[nx(S.i)]));  // 승강장 지붕 밑
   rain.visible = wet > 0.05 && !roof;
   if (rain.visible) {
@@ -1117,7 +1136,7 @@ function draw() {
   }
   dome.position.copy(camera.position); BEAM.value = 1 - 0.8 * day;
   for (const [g, m, d] of glares) { g.visible = (S.s - m) * d > 0; g.material.opacity = 1 - smooth(0.02, 0.85, day); }  // 터널 안에서만 눈부시게 보인다
-  drawOncoming(); drawFore(); S.heads.forEach((m, k) => { m.material = HEAD[aspect(k)]; });
+  if (!line.bus) { drawOncoming(); drawFore(); } S.heads.forEach((m, k) => { m.material = HEAD[aspect(k)]; });
   renderer.render(scene, camera);
   hud();
 }
@@ -1131,7 +1150,14 @@ function frame(now) {
   draw();
 }
 
+const PEDAL = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hard' };  // 버스는 누르고 있는 동안만 듣는다
+addEventListener('keyup', e => { if (line?.bus && PEDAL[e.code]) bus.press(PEDAL[e.code], false); });
+addEventListener('blur', () => { for (const k in bus.hold) bus.hold[k] = false; });
 addEventListener('keydown', e => {
+  if (line?.bus && (S.phase === 'run' || S.phase === 'open') && (PEDAL[e.code] || e.key === 'Enter')) {
+    e.preventDefault(); if (e.repeat) return;
+    return PEDAL[e.code] ? bus.press(PEDAL[e.code], true) : bus.door();
+  }
   if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') notch(1);
   else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') notch(-1);
   else if (e.key === ' ') notch('eb');
@@ -1147,7 +1173,17 @@ addEventListener('keydown', e => {
 const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
 tap('bUp', () => notch(1)); tap('bDown', () => notch(-1)); tap('bEb', () => notch('eb'));
 tap('bHorn', horn);
-$('dL').onclick = () => door('left'); $('dR').onclick = () => door('right');  // 누르는 순간에 열면 같은 손가락이 이어서 뜬 결과 창의 출발 버튼까지 누른다
+for (const [id, key] of [['bUp', 'up'], ['bDown', 'down'], ['bEb', 'hard'], ['sL', 'left'], ['sR', 'right']]) {
+  $(id).addEventListener('pointerdown', e => { if (!line.bus) return; e.preventDefault(); $(id).setPointerCapture(e.pointerId); bus.press(key, true); });
+  for (const off of ['pointerup', 'pointercancel', 'lostpointercapture']) $(id).addEventListener(off, () => bus.press(key, false));
+}
+{  // 화면 핸들: 옆으로 끈 만큼 돌고 놓으면 풀린다
+  const w = $('wheel'); let x0 = 0;
+  w.addEventListener('pointerdown', e => { e.preventDefault(); w.setPointerCapture(e.pointerId); x0 = e.clientX; });
+  w.addEventListener('pointermove', e => { if (w.hasPointerCapture(e.pointerId)) bus.B.drag = clamp((e.clientX - x0) / 80, -1, 1); });
+  for (const off of ['pointerup', 'pointercancel', 'lostpointercapture']) w.addEventListener(off, () => { bus.B.drag = 0; });
+}
+$('dL').onclick = () => door('left'); $('dR').onclick = () => line.bus ? bus.door() : door('right');  // 누르는 순간에 열면 같은 손가락이 이어서 뜬 결과 창의 출발 버튼까지 누른다
 $('start').onclick = $('again').onclick = start; $('depart').onclick = depart;
 $('home').onclick = () => { say([]); $('end').hidden = true; $('menu').hidden = false; S.phase = 'menu'; best(); };
 $('lines').onclick = e => { if (e.target.dataset.k) pick(+e.target.dataset.k); };
@@ -1157,8 +1193,10 @@ $('bLink').onclick = sendLink; $('bCard').onclick = openCard; $('bSave').onclick
 addEventListener('hashchange', () => location.reload());  // 열린 채로 다른 도전 링크를 누른 경우
 $('sound').onclick = () => { say([]); S.sound = !S.sound; wake(); $('sound').textContent = `소리 ${S.sound ? '켜짐' : '꺼짐'}`; };
 
+const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, next, finish, lastSeg,
+  rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, get POST() { return POST; }, get world() { return world; }, get geo() { return geo; }, get line() { return line; }, get st() { return st; }, get flashText() { return flashText; }, get flashUntil() { return flashUntil; } });
 setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : 0);
 if (dare) { $('from').value = dare.from; $('len').value = dare.len; best(); }
 [...Object.values(T), ...Object.values(M).map(m => m.map)].forEach(t => t && t.isTexture && renderer.initTexture(t)); renderer.compile(scene, camera);  // 처음 지상으로 나올 때 멈칫하지 않게 미리 올린다
 requestAnimationFrame(frame);
-window.game = { S, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, drawCard, sendLink, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용
+window.game = { S, bus, camera, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, drawCard, sendLink, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용

@@ -1,14 +1,21 @@
-# 지하철 운전 시험판
+# 지하철·버스 운전 시험판
 
-서울 2호선과 4호선, 경의중앙선(문산~용문)을 기관사 자리에서 운전하는 웹 게임입니다. 설치 없이 폰과 PC 브라우저에서 열립니다.
+서울 2호선과 4호선, 경의중앙선(문산~용문), 시내버스 3217번(건대입구역→복정역 방면)을 운전석에서 모는 웹 게임입니다. 설치 없이 폰과 PC 브라우저에서 열립니다.
 
 **바로 하기: https://effortball-cloud.github.io/seoul-subway-driver/**
 
-A browser game where you drive Seoul Subway Line 2, Line 4 and the Gyeongui-Jungang Line, built with three.js on real station distances and OpenStreetMap data. No install, no build step.
+A browser game where you drive Seoul Subway Line 2, Line 4, the Gyeongui-Jungang Line and city bus 3217, built with three.js on real station distances and OpenStreetMap data. No install, no build step.
 
-> 개인이 만든 비공식 게임입니다. 서울교통공사, 한국철도공사와 관계가 없습니다.
+> 개인이 만든 비공식 게임입니다. 서울교통공사, 한국철도공사, 버스 회사와 관계가 없습니다.
 
-## 조작
+### 폰에 앱처럼 두기
+
+- 아이폰: 사파리에서 열고 공유 → 홈 화면에 추가
+- 안드로이드: 크롬에서 열고 메뉴(⋮) → 홈 화면에 추가
+
+홈 화면 아이콘으로 열면 주소창 없이 열립니다. 인터넷 연결은 필요합니다.
+
+## 지하철 조작
 
 | | 폰 | PC |
 |---|---|---|
@@ -29,11 +36,35 @@ A browser game where you drive Seoul Subway Line 2, Line 4 and the Gyeongui-Jung
 - 출입문: 역에 선 뒤 승강장 쪽 문을 고릅니다
 - 경적: 서행 구간 임무에서는 표지 300 m 앞부터 울려야 합니다
 
+## 버스 조작
+
+| | 폰 | PC |
+|---|---|---|
+| 가속 (누르는 동안) | 가속 | ↑ 또는 W |
+| 브레이크 (누르는 동안) | 브레이크 | ↓ 또는 S |
+| 급제동 | 급제동 | Space |
+| 핸들 | 왼쪽·오른쪽 또는 핸들 끌기 | ← → 또는 A D |
+| 문 열기 | 문 열기 | Enter |
+
+- 쉬운 운전은 핸들이 스스로 돕니다. 신호와 제한속도를 지키며 정류장에 세우면 됩니다. 왼쪽·오른쪽을 누르면 차로를 바꿉니다
+- 기사 모드는 핸들까지 직접 돌립니다. 바닥의 초록 화살표가 정류장까지 가는 길입니다
+- 빨간불 통과, 과속, 연석, 중앙선, 다른 차와 부딪침은 어길 때마다 10점을 잃습니다
+- 신호를 기다리는 시간은 재지 않습니다
+
 ### 결과 카드와 친구 도전
 
 운행이 끝나면 결과를 그림 카드로 저장하거나 보낼 수 있습니다. "친구에게 도전"은 노선, 출발역, 구간, 모드, 임무, 점수가 담긴 링크를 만듭니다. 링크를 연 사람은 같은 코스와 같은 임무로 겨룹니다. 서버가 없어서 순위표는 없고 링크 속 점수는 고쳐 쓸 수 있습니다.
 
 ## 실제 값과 어림
+
+### 버스
+
+- 실제 자료(지도): 노선이 지나는 길 21.4 km, 정류장 40곳의 이름과 자리, 길이 굽은 모양, 한강 다리, 건물이 앉은 자리, 중앙차로 정류장, 지도에 적힌 차로 수와 제한속도, 신호등이 있는 교차로
+- 어림: 차로 폭(3.2 m), 차로 수나 제한속도가 지도에 없는 곳의 값, 모퉁이 반지름, 버스의 가속과 제동, 기준 시간, 신호가 바뀌는 시간, 다른 차와 승객, 나무와 가로등, 정류장 모양
+- 실제 운행 시간표와 신호 시간표는 쓰지 않았습니다
+- 거울에 비친 모습은 그림입니다. 방향지시등과 길을 건너는 사람은 없습니다. 반대 방향 노선도 없습니다
+
+### 지하철
 
 - 실제 자료: 역 순서, 역간거리, 구간 소요시간, 선로 곡선, 터널 입구, 강, 도로, 건물이 앉은 자리
 - 경의중앙선은 공개된 역간거리 자료를 구하지 못해 거리를 지도 선로로 쟀습니다. 소요시간과 최고 속도는 2·4호선 값에 맞춘 어림입니다
@@ -58,6 +89,7 @@ python -m http.server 8841 --directory game
 
 - `make_data.py`: 역간거리와 좌표로 `game/data.js`를 만듭니다
 - `make_geo.py`: OpenStreetMap 원본으로 `game/geo/*.json`을 만듭니다 (duckdb, numpy, scipy, opencv-python 필요)
+- `make_bus.py`: 같은 지도 원본으로 버스 노선의 길과 정류장 `game/geo/3217.json`, `game/data_bus.js`를 만듭니다
 - `make_say.py`: 안내방송 문장 목록을 만들고 녹음을 `game/snd/say/*.mp3`로 다듬습니다 (ffmpeg 필요)
 - `make_img.py`: 원본 그림을 이어 붙는 재질로 다듬습니다
 
@@ -66,7 +98,7 @@ python -m http.server 8841 --directory game
 | 대상 | 라이선스 |
 |---|---|
 | 코드와 `game/img` 그림 | [MIT](LICENSE). 그림은 Z-Image로 생성 |
-| `game/geo` 지도 자료 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
+| `game/geo` 지도 자료와 `game/data_bus.js` 정류장 자료 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
 | `game/data.js` 역 자료 | 서울 열린데이터광장 공공데이터(OA-12034, OA-22534, OA-21232), 이용허락범위 제한 없음. 경의중앙선 거리는 위 지도에서 잰 값(ODbL) |
 | `game/snd` 소리 | CC0 1.0. [만든 이 목록](game/snd/CREDITS.md) |
 | `game/snd/say` 안내방송 | [MIT](LICENSE). Qwen3-TTS로 생성 |

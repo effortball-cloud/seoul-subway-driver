@@ -7,6 +7,29 @@ import json, pathlib, re, subprocess, sys
 HERE = pathlib.Path(__file__).parent
 OUT = HERE / "game" / "snd" / "say"
 LINES = json.loads((HERE / "game" / "data.js").read_text(encoding="utf-8").split("export const LINES = ")[1].rstrip().rstrip(";"))
+BUS = json.loads((HERE / "game" / "data_bus.js").read_text(encoding="utf-8").split("export const BUS = ")[1].rstrip().rstrip(";"))
+STOP = {  # 정류장 이름을 읽는 말. 없으면 이름 그대로 읽는다
+    "건대입구역사거리": "건대입구역사거리, 건대병원",
+    "성수사거리": "성수사거리, 성수초등학교",
+    "청담역": "청담역, 경기고교",
+    "봉은사": "봉은사, 삼성일파출소 앞",
+    "강남경찰서": "강남경찰서, 강남운전면허시험장",
+    "잠실새내역4번출구": "잠실새내역 사번 출구",
+    "잠실트리지움아파트앞": "잠실트리지움아파트 앞",
+    "잠실역": "잠실역, 롯데월드",
+    "석촌호수": "석촌호수, 한솔병원",
+    "가락시장": "가락시장, 가락시장역",
+    "문정1동주민센터": "문정일동주민센터, 로데오거리",
+    "가락현대1차아파트정문": "가락현대 일차아파트정문",
+    "가락쌍용1차아파트": "가락쌍용 일차아파트",
+    "개롱역3번출구": "개롱역 삼번 출구",
+    "보인고교": "보인고교, 오금동삼성아파트",
+    "거여역5번출구": "거여역 오번 출구",
+    "위례포레샤인18단지": "위례포레샤인 십팔단지",
+    "하남시위례도서관": "하남시위례도서관, 스타필드시티, 위례스타힐스",
+    "송례중학교": "송례중학교, 송파꿈에그린",
+    "위례포레샤인": "위례포레샤인, 위례 삼십일단지후문",
+}
 NUM = "영일이삼사오육칠팔구"
 RAIL = {**{str(n): (NUM[n] + "호선", f"Line {n}") for n in range(1, 10)}, "gj": ("경의중앙선", "the Gyeongui Jungang Line"), "sb": ("수인분당선", "the Suin Bundang Line"),
         "sbd": ("신분당선", "the Shinbundang Line"), "sl": ("신림선", "the Sillim Line"), "ap": ("공항철도", "the Airport Railroad"), "ui": ("우이신설선", "the Ui Sinseol Line"),
@@ -25,13 +48,18 @@ def texts():
                 k, e = zip(*(RAIL[x] for x in s["to"])); code = "-".join(s["to"])
                 t["ko-to-" + code] = ", ".join(k) + (" 열차로" if k[-1].endswith("노선") else "로" if k[-1][-1] in "도" else "으로") + " 갈아타실 분은 이번 역에서 내리시기 바랍니다."
                 t["en-to-" + code] = "You can transfer to " + (", ".join(e[:-1]) + " and " + e[-1] if len(e) > 1 else e[0]) + "."
+    t["3217/doors"] = "문이 닫힙니다."; t["3217/final"] = "이 버스의 마지막 정류장입니다. 두고 내리시는 물건이 없는지 확인해 주시기 바랍니다."
+    for i, s in enumerate(BUS["st"]):
+        n = STOP.get(s["name"], s["name"]); t[f"3217/now-{i}"] = f"이번 정류장은 {n}입니다."
+        if i: t[f"3217/next-{i}"] = f"다음 정류장은 {n}입니다."
     return t
 
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True); T = texts()
+    (OUT / "3217").mkdir(parents=True, exist_ok=True); T = texts()
     if len(sys.argv) < 2:
         print(json.dumps(T, ensure_ascii=False, indent=0)); sys.exit()
     trim = "silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.03"
+    T = {k: v for k, v in T.items() if (pathlib.Path(sys.argv[1]) / f"{k}.wav").exists()}  # 폴더에 있는 녹음만
     for k in T:  # 앞뒤 빈 소리를 자르고 차내 스피커처럼 아주 낮은 소리와 높은 소리를 줄인다
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(pathlib.Path(sys.argv[1]) / f"{k}.wav"), "-af", f"{trim},areverse,{trim},areverse,highpass=f=170,lowpass=f=7500,loudnorm=I=-18:TP=-2:LRA=7,aresample=24000", "-ac", "1", "-b:a", "48k", str(OUT / f"{k}.mp3")], check=True)
-    print(len(T), "개", round(sum(f.stat().st_size for f in OUT.glob("*.mp3")) / 1e6, 1), "MB")
+    print(len(T), "개", round(sum(f.stat().st_size for f in OUT.rglob("*.mp3")) / 1e6, 1), "MB")
