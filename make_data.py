@@ -79,7 +79,7 @@ def measured():
     assert len(st) == 52 and len({s["name"] for s in st}) == 52
     print("경의중앙선", len(st), "역", sum(s.get("dist", 0) for s in st) / 1000, "km", sum(s.get("time", 0) for s in st) // 60, "분, 시간 어림식", k)
     # left: 좌측통행(지도에서 반대 방향 선로가 전 구간 오른쪽에 있다). id 는 파일 이름용 번호
-    return {"id": 63, "mark": "중앙", "name": "경의중앙선", "way": "용문 방면", "color": "#77c4a3", "loop": False, "left": 1, "cars": 8, "st": st}
+    return {"id": 63, "mark": "중앙", "name": "경의중앙선", "way": "용문 방면", "color": "#77c4a3", "loop": False, "left": 1, "ends": 1, "cars": 8, "st": st}
 
 LINES = [
     line("2", "2호선", "내선순환", "#00a84d", True, 43, 48800,
@@ -88,5 +88,24 @@ LINES = [
          ["불암산", "상계", "노원", "창동", "동작"]),
 ]
 LINES.append(measured())
+
+# 안내방송 자료. 섬식 승강장(내리는 문이 두 선로 사이 쪽)은 지상역은 지도로 재고 지하역은 위키백과 역 문서(2026-12-24)로 확인했다.
+# 나머지 역은 상대식으로 바깥쪽 문이 열린다. 용문은 양쪽에 승강장이 있어 왼쪽으로 정했다
+ISLAND = {2: "시청 삼성 서울대입구 봉천 신림 신도림 홍대입구 이대 충정로", 4: "길음 한성대입구 동대문 동대문역사문화공원 명동 회현 서울역 사당 남태령", 63: "일산 대곡 행신 강매 왕십리 회기"}
+# 환승. 숫자는 호선, 글자는 make_say.py 의 노선 이름
+MOVE = {2: "시청 1|을지로3가 3|을지로4가 5|동대문역사문화공원 4 5|신당 6|왕십리 5 gj sb|건대입구 7|잠실 8|종합운동장 9|선릉 sb|강남 sbd|교대 3|사당 4|신림 sl|대림 7|신도림 1|영등포구청 5|당산 9|합정 6|홍대입구 gj ap|충정로 5",
+        4: "노원 7|창동 1|성신여대입구 ui|동대문 1|동대문역사문화공원 2 5|충무로 3|서울역 1 gj ap gtx|삼각지 6|이촌 gj|동작 9|총신대입구 7|사당 2",
+        63: "대곡 3 sh gtx|디지털미디어시티 6 ap|홍대입구 2 ap|공덕 5 6 ap|효창공원앞 6|용산 1|이촌 4|옥수 3|왕십리 2 5 sb|청량리 1 sb gc|회기 1|상봉 7 gc|망우 gc|구리 8"}
+EN = """시청 City Hall|을지로입구 Euljiro 1-ga|을지로3가 Euljiro 3-ga|을지로4가 Euljiro 4-ga|동대문역사문화공원 Dongdaemun History & Culture Park|신당 Sindang|상왕십리 Sangwangsimni|왕십리 Wangsimni|한양대 Hanyang University|뚝섬 Ttukseom|성수 Seongsu|건대입구 Konkuk University|구의 Guui|강변 Gangbyeon|잠실나루 Jamsillaru|잠실 Jamsil|잠실새내 Jamsilsaenae|종합운동장 Sports Complex|삼성 Samseong|선릉 Seolleung|역삼 Yeoksam|강남 Gangnam|교대 Seoul National University of Education|서초 Seocho|방배 Bangbae|사당 Sadang|낙성대 Nakseongdae|서울대입구 Seoul National University|봉천 Bongcheon|신림 Sillim|신대방 Sindaebang|구로디지털단지 Guro Digital Complex|대림 Daerim|신도림 Sindorim|문래 Mullae|영등포구청 Yeongdeungpo-gu Office|당산 Dangsan|합정 Hapjeong|홍대입구 Hongik University|신촌 Sinchon|이대 Ewha Womans University|아현 Ahyeon|충정로 Chungjeongno
+불암산 Buramsan|상계 Sanggye|노원 Nowon|창동 Chang-dong|쌍문 Ssangmun|수유 Suyu|미아 Mia|미아사거리 Miasageori|길음 Gireum|성신여대입구 Sungshin Women's University|한성대입구 Hansung University|혜화 Hyehwa|동대문 Dongdaemun|충무로 Chungmuro|명동 Myeong-dong|회현 Hoehyeon|서울역 Seoul Station|숙대입구 Sookmyung Women's University|삼각지 Samgakji|신용산 Sinyongsan|이촌 Ichon|동작 Dongjak|총신대입구 Chongshin University|남태령 Namtaeryeong
+문산 Munsan|파주 Paju|월롱 Wollong|금촌 Geumchon|금릉 Geumneung|운정 Unjeong|야당 Yadang|탄현 Tanhyeon|일산 Ilsan|풍산 Pungsan|백마 Baengma|곡산 Goksan|대곡 Daegok|능곡 Neunggok|행신 Haengsin|강매 Gangmae|한국항공대 Korea Aerospace University|수색 Susaek|디지털미디어시티 Digital Media City|가좌 Gajwa|서강대 Sogang University|공덕 Gongdeok|효창공원앞 Hyochang Park|용산 Yongsan|서빙고 Seobinggo|한남 Hannam|옥수 Oksu|응봉 Eungbong|청량리 Cheongnyangni|회기 Hoegi|중랑 Jungnang|상봉 Sangbong|망우 Mangu|양원 Yangwon|구리 Guri|도농 Donong|양정 Yangjeong|덕소 Deokso|도심 Dosim|팔당 Paldang|운길산 Ungilsan|양수 Yangsu|신원 Sinwon|국수 Guksu|아신 Asin|오빈 Obin|양평 Yangpyeong|원덕 Wondeok|용문 Yongmun"""
+EN = dict(x.split(" ", 1) for x in EN.replace("\n", "|").split("|"))
+for l in LINES:
+    isl, move = set(ISLAND[l["id"]].split()), {x.split()[0]: x.split()[1:] for x in MOVE[l["id"]].split("|")}
+    assert isl | set(move) <= {s["name"] for s in l["st"]}
+    for s in l["st"]:
+        s["en"] = EN[s["name"]]
+        if s["name"] in isl: s["isl"] = 1
+        if s["name"] in move: s["to"] = move[s["name"]]
 OUT.write_text("// make_data.py 가 만든 파일. 출처: 서울교통공사 역간거리 및 소요시간(2024-08-10), 1-8호선 역사 좌표(2025-08-14), 서울시 역사마스터(OA-21232). 경의중앙선 거리는 © OpenStreetMap 선로를 잰 값이고 시간은 어림\n"
                "export const LINES = " + json.dumps(LINES, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
