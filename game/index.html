@@ -35,6 +35,18 @@
   .dash { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 14px;
     padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
     background: linear-gradient(#1b1f24, #0c0e11); border-top: 1px solid #3a4048; box-shadow: 0 -18px 40px #000a; }
+  body:not(.pro) .pro { display: none; }
+  body.pro #gauge { display: block; } #gauge { width: 118px; height: 118px; margin: -4px 0 -40px; overflow: visible; fill: var(--ink); stroke: none; }
+  #gauge path { stroke: #79828c; stroke-width: 1.4; } #gauge text { font-size: 9px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: #aeb6bf; }
+  #gauge #gV { fill: #ff7a3d; stroke: none; } #gauge #gLim { fill: var(--red); stroke: none; }
+  body.pro .spd { text-align: center; width: 118px; }
+  body.pro .spd b { font-size: 24px; } body.pro .spd small { font-size: 12px; margin-top: 2px; }
+  #lamps { margin-bottom: 8px; } body.pro #lamps { display: flex; gap: 6px; }
+  #lamps span { flex: 1; font-size: 11px; font-weight: 700; padding: 5px 2px; border-radius: 6px; background: #0b0d10; border: 1px solid #333a42; text-align: center; white-space: nowrap; }
+  #lamps [style]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c); box-shadow: 0 0 6px var(--c); }
+  #bHorn { position: absolute; right: 16px; top: -66px; width: 58px; height: 54px; font-size: 12px; font-weight: 700; }
+  body.pro #doors { position: absolute; left: 16px; right: 16px; top: -78px; display: flex; gap: 10px; justify-content: center; }
+  #doors button { flex: 1; max-width: 200px; height: 64px; font-size: 15px; font-weight: 800; background: #2b2412; border-color: var(--amber); color: #ffd98a; }
   .box .credit { margin: 12px 0 0; font-size: 11px; text-align: center; }
   .credit a { color: inherit; }
   .spd { min-width: 96px; }
@@ -51,7 +63,7 @@
   #notches i.on.eb { background: var(--red); color: #fff; }
   .mid p { font-size: 11px; color: var(--dim); margin-top: 8px; display: flex; justify-content: space-between; }
   .btns { display: flex; gap: 8px; }
-  button { font: inherit; color: var(--ink); border: 1px solid #4a525c; background: #262b32; border-radius: 12px; cursor: pointer; }
+  button { font: inherit; color: var(--ink); border: 1px solid #4a525c; background: #262b32; border-radius: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:active { background: #39414b; }
   .btns button { width: 64px; height: 64px; font-size: 12px; font-weight: 700; }
   .btns button span { display: block; font-size: 20px; line-height: 1.1; }
@@ -65,6 +77,7 @@
   .box label { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 6px; }
   .lines { display: flex; gap: 8px; margin-top: 18px; }
   .lines button { flex: 1; padding: 11px 4px; white-space: nowrap; font-size: 15px; font-weight: 800; }
+  #mode { margin-top: 8px; } #how { word-break: keep-all; }
   .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
   #best { font-size: 13px; margin-top: 10px; }
   .win { color: #3ddc84; }
@@ -92,7 +105,8 @@
     #menu .box > * { grid-column: 1 / -1; }
     #menu .box > label { grid-column: 1; grid-row: 4; } #menu .box > select { grid-column: 1; grid-row: 5; }
     #menu .box > label[for=len], #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
-    .go { margin-top: 12px; } #end dl { margin-top: 8px; gap: 4px 14px; } #menu .sub { margin-top: 0; padding: 8px; } #menu .credit { margin-top: 0; } .credit br { display: none; }
+    #menu .box > #lines { grid-column: 1; } #menu .box > #mode { grid-column: 2; margin-top: 18px; } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 11px 2px; } #how { display: none; }
+    #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 12px; } #end dl { margin-top: 8px; gap: 4px 14px; } #menu .sub { margin-top: 0; padding: 8px; } #menu .credit { margin-top: 0; } .credit br { display: none; }
   }
   @media (max-width: 560px) {
     .dash { grid-template-columns: 1fr auto; }
@@ -112,8 +126,9 @@
 <div id="hint" hidden></div>
 
 <div class="dash">
-  <div class="spd"><b id="speed" class="num">0</b> <span>km/h</span><small id="lim">제한 80 km/h</small></div>
+  <div class="spd"><svg id="gauge" class="pro" viewBox="-54 -54 108 108" aria-hidden="true"></svg><b id="speed" class="num">0</b> <span>km/h</span><small id="lim">제한 80 km/h</small><small id="nlim" class="pro num"></small></div>
   <div class="mid">
+    <div id="lamps" class="pro num"><span id="pSig" style="--c:#2ee66b"></span><span id="pDoor" style="--c:#2ee66b"></span><span id="pBrk"></span></div>
     <div id="notches"></div>
     <p><span>제동</span><span id="score" class="num">0점</span><span>가속</span></p>
   </div>
@@ -122,6 +137,8 @@
     <button id="bUp"><span>▲</span>가속</button>
     <button id="bEb" class="ebb"><span>■</span>비상</button>
   </div>
+  <button id="bHorn" class="pro">경적</button>
+  <div id="doors" class="pro" hidden><button id="dL">◀ 왼쪽 문 열기</button><button id="dR">오른쪽 문 열기 ▶</button></div>
 </div>
 
 <div id="menu" class="sheet">
@@ -129,6 +146,8 @@
     <h1>지하철 운전 시험판</h1>
     <p id="about">실제 역간거리와 운행 시간으로 달립니다.</p>
     <div id="lines" class="lines"></div>
+    <div id="mode" class="lines"><button data-pro="">쉬운 운전</button><button data-pro="1">기관사 모드</button></div>
+    <p id="how"></p>
     <label for="from">출발역</label>
     <select id="from"></select>
     <label for="len">운행 구간</label>
@@ -138,6 +157,8 @@
       <dt>가속 쪽 한 칸</dt><dd><kbd>↑</kbd> <kbd>W</kbd></dd>
       <dt>제동 쪽 한 칸</dt><dd><kbd>↓</kbd> <kbd>S</kbd></dd>
       <dt>비상 제동</dt><dd><kbd>Space</kbd></dd>
+      <dt class="pro">경적</dt><dd class="pro"><kbd>H</kbd></dd>
+      <dt class="pro">출입문 열기</dt><dd class="pro"><kbd>←</kbd> <kbd>→</kbd></dd>
     </dl>
     <button id="start" class="go" disabled>불러오는 중</button>
     <button id="sound" class="sub">소리 켜짐</button>
@@ -154,6 +175,7 @@
       <dt>정차 오차</dt><dd id="cErr" class="num">-</dd>
       <dt>운행 시간</dt><dd id="cTime" class="num">-</dd>
       <dt>승차감</dt><dd id="cRide">-</dd>
+      <dt class="pro">운전 규칙</dt><dd id="cPro" class="pro">-</dd>
       <dt id="cEvN" hidden></dt><dd id="cEv" hidden></dd>
     </dl>
     <div id="cNext" hidden><b id="cNextN"></b><span id="cNextD"></span></div>
@@ -170,6 +192,7 @@
       <dt>정위치 정차</dt><dd id="eGood" class="num">-</dd>
       <dt>최대 연속</dt><dd id="eCombo" class="num">-</dd>
       <dt>임무 성공</dt><dd id="eWon" class="num">-</dd>
+      <dt class="pro">규칙 위반</dt><dd id="ePro" class="pro num">-</dd>
       <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
     </dl>
     <button id="again" class="go">다시 운행</button>
