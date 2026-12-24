@@ -1051,7 +1051,7 @@ function setMode(pro) {
   const on = !!LINES[want].bus; document.body.classList.toggle('bus', on);
   for (const e of document.querySelectorAll('[data-bus]')) { e.dataset.rail ??= e.textContent; e.textContent = on ? e.dataset.bus : e.dataset.rail; }  // 버스에서는 말이 다르다
   $('kSteer').textContent = pro ? '핸들' : '차로 바꾸기';
-  $('how').textContent = on ? pro ? '핸들까지 직접 돌립니다. 연석과 중앙선을 조심하세요.' : '핸들은 스스로 돕니다. 가속과 브레이크로 신호를 지키며 정류장에 세웁니다.' : pro ? '곡선 제한속도와 신호를 지키고 출입문도 직접 엽니다.' : '가속과 제동으로 역에 맞춰 세웁니다.';
+  $('how').textContent = on ? pro ? '왼쪽·오른쪽을 누르는 동안 옆으로 갑니다. 놓으면 차로에 맞춰 섭니다.' : '핸들은 스스로 돕니다. 왼쪽·오른쪽을 한 번 누르면 차로를 바꿉니다.' : pro ? '곡선 제한속도와 신호를 지키고 출입문도 직접 엽니다.' : '가속과 제동으로 역에 맞춰 세웁니다.';
 }
 $('gauge').innerHTML = Array.from({ length: 21 }, (_, k) => `<path d="M0-${k % 2 ? 46 : 43}V-49" transform="rotate(${k * 12 - 120})"/>` + (k % 4 ? '' : `<text transform="rotate(${k * 12 - 120}) translate(0 -34) rotate(${120 - k * 12})">${k * 5}</text>`)).join('') + '<path id="gLim" d="M0-42L-5-52H5Z"/><path id="gV" d="M-1.6 0L0-42L1.6 0Z"/><circle r="4"/>';
 let want = 0;  // 지금 고른 노선
@@ -1154,7 +1154,7 @@ const PEDAL = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arro
 addEventListener('keyup', e => { if (line?.bus && PEDAL[e.code]) bus.press(PEDAL[e.code], false); });
 addEventListener('blur', () => { for (const k in bus.hold) bus.hold[k] = false; });
 addEventListener('keydown', e => {
-  if (line?.bus && (S.phase === 'run' || S.phase === 'open') && (PEDAL[e.code] || e.key === 'Enter')) {
+  if (line?.bus && (S.phase === 'run' || S.phase === 'open' || S.phase === 'doors') && (PEDAL[e.code] || e.key === 'Enter')) {
     e.preventDefault(); if (e.repeat) return;
     return PEDAL[e.code] ? bus.press(PEDAL[e.code], true) : bus.door();
   }

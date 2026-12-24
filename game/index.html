@@ -64,7 +64,8 @@
   body.bus #hint { top: calc(112px + env(safe-area-inset-top)); }  /* 신호등을 가리지 않게 위로 */
   body.bus #lamps, body.bus #doors { display: flex; gap: 6px; } body.bus .rule { display: block; } body.bus .mid p { justify-content: center; margin-top: 4px; }
   body.bus #doors { position: absolute; left: 16px; right: 16px; top: -78px; justify-content: center; } body.bus .spd { text-align: left; width: auto; min-width: 84px; } body.bus .spd b { font-size: 48px; }
-  #steer button { width: 58px; height: 58px; font-size: 11px; font-weight: 700; } #steer button span { display: block; font-size: 18px; line-height: 1.1; }
+  #steer button { width: 58px; height: 58px; font-size: 11px; font-weight: 700; } #steer button.on { border-color: var(--amber); color: #ffd98a; animation: blink .4s infinite alternate; } @keyframes blink { to { background: #5a430f; } }
+  #steer button span { display: block; font-size: 18px; line-height: 1.1; }
   #wheel { width: 84px; height: 84px; flex: none; touch-action: none; } body.pro #wheel { width: 96px; height: 96px; cursor: grab; } #wheel path, #wheel circle { fill: none; stroke: #59626c; stroke-width: 9; } body.pro #wheel path, body.pro #wheel circle { stroke: #aeb6bf; } #wheel .hub { fill: #2b3036; stroke-width: 3; }
   .box .credit { margin: 12px 0 0; font-size: 11px; text-align: center; }
   .credit a { color: inherit; }

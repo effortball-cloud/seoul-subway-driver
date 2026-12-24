@@ -12,7 +12,7 @@ export default function makeBus(g) {
     rain: ['비 오는 날', '길이 미끄러워 제동이 덜 듭니다. 정류장 1 m 안에 세우세요'],
     soft: ['서 계신 승객', '모퉁이에서 몸이 쏠리지 않게 15 km/h 아래로 도세요'],
   };
-  const B = { x: 0, z: 0, th: 0, steer: 0, gas: 0, brk: 0, shift: 0, side: 0, r: { ds: NOSE, lat: 0.45, psi: 0 }, clk: 0, cars: [], drag: 0, gap: 9, cool: {}, over: 0, wait: false, said: false, front: 0.45 };
+  const B = { x: 0, z: 0, th: 0, steer: 0, gas: 0, brk: 0, lane: null, blink: 0, side: 0, r: { ds: NOSE, lat: 0.45, psi: 0 }, clk: 0, cars: [], drag: 0, gap: 9, cool: {}, over: 0, wait: false, said: false, front: 0.45 };
   const hold = { up: false, down: false, hard: false, left: false, right: false };
   let base = 0, L = 0, sigs = [], lims = [], turns = [], xs = [], isles = [], heads = [];
 
@@ -149,7 +149,7 @@ export default function makeBus(g) {
       const plate = (s, t) => { boxes(P.steel, [[s, rt(s) + 0.5, 1.4, 0.07, 2.8, 0.07]]); cards(sign(0.9, 0.9, (c, w) => { c.fillStyle = '#fff'; box(c, '#fff', 0, 0, w, w); c.strokeStyle = t === '30' ? '#d9262b' : '#8a9096'; c.lineWidth = w * 0.13; c.beginPath(); c.arc(w / 2, w / 2, w * 0.41, 0, 7); c.stroke(); c.fillStyle = '#111'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${w * (t === '30' ? 0.42 : 0.26)}px "Malgun Gothic", sans-serif`; c.fillText(t, w / 2, w * 0.53); }), [[s - 0.06, rt(s) + 0.5, 2.1, 0.9, 0.9, 0, 1]], 0); };
       plate(S.zone[0], '30'); plate(S.zone[1], '해제'); const cone = []; for (let s = S.zone[0]; s < S.zone[1]; s += 8) cone.push([s, rt(s) - 0.15, 0.35, 0.26, 0.7, 0.26]); boxes(P.cone, cone);
     }
-    const q = S.s - B.r.ds, p = pt(q, B.r.lat); B.x = p.x; B.z = p.z; B.th = p.h + B.r.psi; B.shift = 0; B.said = false;
+    const q = S.s - B.r.ds, p = pt(q, B.r.lat); B.x = p.x; B.z = p.z; B.th = p.h + B.r.psi; B.lane = null; B.said = false;
     if (!B.cars.length) traffic();
   }
 
@@ -195,7 +195,7 @@ export default function makeBus(g) {
       let lead = 1e9, vl = 0; const look = (d, v) => { if (d > -1 && d < lead) { lead = d; vl = v; } };
       for (const o of B.cars) if (o !== c && o.on && !o.free && o.d === c.d && (Math.abs(o.lat - c.lat) < 1.6 || lane(o) === lane(c)) && ((o.s - c.s) * c.d || o.k - c.k) > 0) look(Math.max(0.3, (o.s - c.s) * c.d - 4.7), o.v - 1);  // 차로가 줄면 앞뒤로 끼어든다
       if (c.d > 0) {
-        const ds = S.s - c.s, l = latBus(c.s + 4), go = Math.min(Math.abs(l - c.lat), Math.abs(B.side - c.lat), Math.abs(B.side - sideAt(c, c.s + 14)), Math.abs(B.side - sideAt(c, c.s + 28)));  // 버스가 끼어들려는 차로의 차도 속도를 줄인다
+        const ds = S.s - c.s, l = latBus(c.s + 4), go = Math.min(Math.abs(l - c.lat), Math.abs(B.goal - c.lat), Math.abs(B.side - c.lat), Math.abs(B.side - sideAt(c, c.s + 14)), Math.abs(B.side - sideAt(c, c.s + 28)));  // 버스가 끼어들려는 차로의 차도 속도를 줄인다
         if (go < 2.5) { if (ds - LEN > -4) look(Math.max(0, ds - LEN - 3), S.v); else if (ds > -1 && Math.abs(l - c.lat) > 2.3) look(3, Math.max(0, S.v - 2)); }
         for (const q of reds) if (q.s - c.s > 1 && (light(q)[0] === 0 || q.s - c.s > c.v * 2)) look(q.s - c.s - 2.6, 0);
       } else for (const q of reds) { const stop = q.b + (q.kind === 2 ? 3 : 7); if (c.s - stop > 1 && (light(q)[0] === 0 || c.s - stop > c.v * 2)) look(c.s - stop - 2.6, 0); }
@@ -237,10 +237,13 @@ export default function makeBus(g) {
   const once = (key, sec) => { if (B.clk < (B.cool[key] ?? -1)) return false; B.cool[key] = B.clk + sec; return true; };
   const broke = (key, text, sec = 5, why) => { if (once(key, sec)) { api.last = key; api.why = why; S.viol++; S.broke++; flash(text); g.beep(220, 196); } };
   const nextTurn = () => turns.find(t => t[1] > S.s - 4);
-  const calm = () => nextTurn()?.[0] - S.s < 90 || L - S.s < 75 || S.s < 12;  // 차로를 바꾸지 않는 곳
+  const laneNo = (x, s) => clamp(Math.round((x - lf(s)) / W - 0.5), 0, nl(s) - 1);  // 옆 거리 x 가 몇째 차로인가. 왼쪽 끝이 0
+  const room = () => Math.min(L - S.s, (nextTurn()?.[0] ?? 1e9) - S.s);  // 원래 차로로 돌아와 있어야 하는 곳까지
+  const inTurn = () => turns.find(t => S.s > t[0] - 8 && S.s - B.r.ds < t[1] + 2);
+  const beside = (from, to) => B.cars.some(c => c.on && !c.free && c.d > 0 && c.s > S.s - LEN - 4 - Math.max(0, c.v - S.v) * 1.5 && c.s < S.s + 5 + Math.max(0, S.v - c.v) * 2.5 && c.lat > Math.min(from, to) - 1 && c.lat < Math.max(from, to) + 1 && Math.abs(c.lat - from) > 2);
   const want = s => {  // 자동 핸들이 따라갈 옆 거리: 정류장에서는 연석 쪽으로 붙는다
     const near = Math.max(smooth(L - 42, L - 14, s) * (1 - smooth(L + 2, L + 26, s)), 1 - smooth(0, 24, s));
-    return 0.45 * near + (calm() ? 0 : B.shift * W);
+    return B.lane === null ? 0.45 * near : laneLat(Math.min(B.lane, nl(s) - 1), s);
   };
   function step(dt) {
     B.clk += dt; moveCars(dt);
@@ -251,33 +254,49 @@ export default function makeBus(g) {
     const grip = S.ev === 'rain' ? GRIP : 1, a = B.gas * PULL * Math.min(1, 8 / Math.max(S.v, 0.1)) - (hold.hard ? HARD : B.brk * SOFT) * grip - (S.v > 0 ? 0.12 + 0.0005 * S.v * S.v : 0);
     if (hold.hard && S.v > 1) S.rough = true;
     S.a += (a - S.a) * Math.min(1, dt / 0.15); S.v = Math.max(0, S.v + S.a * dt); if (!S.v && a <= 0) S.a = 0;
-    // 핸들. 쉬운 운전은 안내선을 따라 스스로 돈다
-    const sr = S.s - B.r.ds, cap = Math.min(LOCK, Math.atan(BASE * (B.drag ? 3 : 2.2) / Math.max(1, S.v * S.v)));
+    // 핸들. 앞을 보고 B.side(가고 싶은 옆 거리)를 따라 꺾는다. 누가 B.side 를 정하느냐가 두 모드의 차이
+    const sr = S.s - B.r.ds;
     let aim;
-    if (S.pro) aim = clamp((hold.right - hold.left) || B.drag, -1, 1) * cap;
-    else {
-      const d = S.v * 0.35 + 1, k = (pt(sr + d + 1.5).h - pt(sr + d - 1.5).h) / 3; B.side += clamp(want(S.s) - B.side, -dt * S.v * 0.12, dt * S.v * 0.12);
-      aim = clamp(Math.atan(BASE * k / (1 - k * B.r.lat)) - 0.09 * clamp(B.r.lat - B.side, -1.5, 1.5) - 0.85 * B.r.psi, -LOCK, LOCK);
+    const d = S.v * 0.35 + 1, k = (pt(sr + d + 1.5).h - pt(sr + d - 1.5).h) / 3, slide = Math.min(1.8, S.v * 0.16) * dt, turn = inTurn(), u = clamp((hold.right - hold.left) || B.drag, -1, 1);
+    const soft = turn ? LOCK : Math.min(LOCK, BASE * 1.8 / Math.max(1, S.v * S.v));  // 옆으로 갈 때 승객이 쏠리지 않을 만큼만 꺾는다
+    let goal, go = true; B.blink = turn ? turn[2] ? -1 : 1 : 0;
+    if (S.pro && turn) {  // 기사 모드의 모퉁이: 도는 쪽을 누르고 있으면 안내선대로 돈다. 놓치고 크게 벗어나면 저절로 돌아온다
+      goal = 0; go = u * (turn[2] ? -1 : 1) > 0.15 || Math.abs(B.r.lat) > 5; B.dir = 0;
+      if (!go) B.side = clamp(B.r.lat, -1.5, 1.5);
+    } else if (S.pro) {  // 기사 모드의 곧은 길: 누르는 동안 옆으로 가고 놓으면 그 차로에 맞춰 선다
+      if (u) { if (B.dir !== Math.sign(u) || !B.push) B.held = 0; B.push = true; if (S.v > 2) B.held += dt; B.dir = B.blink = Math.sign(u); goal = B.side + B.dir; B.goal = B.side + B.dir * 2.2; if (beside(B.side, B.goal)) { goal = B.side; B.hush = 0.4; } }  // 옆에 차가 있으면 붙지 않는다
+      else {
+        B.push = false; const reach = B.held > 0.6 ? 0.98 : 0.78, x = (B.side - lf(S.s)) / W - 0.5, to = j => laneLat(clamp(j, 0, nl(S.s) - 1), S.s); let c = to(B.dir ? B.dir > 0 ? Math.floor(x + reach) : Math.ceil(x - reach) : Math.round(x)); if (B.dir && beside(B.side, c)) c = to(Math.round(x));  // 0.7 m를 넘거나 0.6초 넘게 누르면 옮긴 것으로 본다
+        goal = L - S.s < 45 && Math.abs(B.side) < 1.6 ? want(S.s) : c + clamp(B.side - c, -0.55, 0.55); if (Math.abs(goal - B.side) < 0.05) B.dir = 0; else B.blink = B.dir;
+      }
+      const far = S.s + S.v * 3 + 10; goal = clamp(goal, Math.max(lf(S.s), Math.min(0, lf(far))) + HALF + 0.1, Math.max(0.45, Math.min(edge(S.s), edge(far)) - HALF - 0.1));  // 앞에서 좁아지는 턱도 미리 피한다
+    } else {
+      if (B.lane !== null && (room() < 60 + 40 * Math.abs(B.side) / W || central(S.s))) { B.lane = null; if (S.v > 1) flash('다시 안내선 차로로 돌아갑니다'); }
+      goal = B.goal = want(S.s); const far = goal - B.side;
+      if (!turn && Math.abs(far) > 0.9) { B.blink = Math.sign(far); if (Math.abs(B.r.lat - B.side) < 0.8 && beside(B.side, goal) && (B.lane !== null || room() > 50 + 25 * Math.abs(far) / W)) { goal = B.side; B.hush = 0.4; } }  // 옆 차가 지나갈 때까지 기다린다
     }
+    B.hush = Math.max(0, (B.hush ?? 0) - dt); B.side += clamp(goal - B.side, -slide, slide) * (S.pro && Math.abs(u) > 0.15 ? Math.abs(u) : 1);
+    aim = go ? clamp(Math.atan(BASE * k / (1 - k * B.r.lat)) + clamp(-0.09 * clamp(B.r.lat - B.side, -1.5, 1.5) - 0.85 * B.r.psi, -soft, soft), -LOCK, LOCK) : 0;
     B.steer += clamp(aim - B.steer, -dt * 0.9, dt * 0.9);
     B.th += S.v * Math.tan(B.steer) / BASE * dt; B.x += Math.sin(B.th) * S.v * dt; B.z -= Math.cos(B.th) * S.v * dt;
     if (S.v * S.v * Math.abs(Math.tan(B.steer)) / BASE > SWAY) S.rough = true;
     if (S.ev === 'soft' && inside(turns, S.s, 0) && S.v > 16.5 * KMH) S.fail = true;
 
     const rear = locate(B.x, B.z, sr + S.v * dt), nose = locate(...body(NOSE, 0), S.s + S.v * dt), was = S.s;
-    S.s = nose.s; B.front = nose.lat; B.r = { ds: nose.s - rear.s, lat: rear.lat, psi: wrap(B.th - rear.h) }; if (S.pro) B.side = nose.lat;
+    S.s = nose.s; B.front = nose.lat; B.r = { ds: nose.s - rear.s, lat: rear.lat, psi: wrap(B.th - rear.h) };
     // 연석과 중앙선
-    let push = 0;
+    let push = 0, scrape = false;
     for (const [d, l] of [[BASE, HALF], [0, HALF], [BASE, -HALF], [0, -HALF]]) {  // 바퀴 자리로 본다. 앞머리는 연석 위로 지나가도 된다
       const c = locate(...body(d, l), rear.s + d);
-      if (l > 0) { const over = c.lat - edge(c.s) - (inside(xs, c.s, 8) || inside(g.geo.or, c.s + base) ? 4 : 0); if (over > 0) { push = Math.min(push, -over); if (S.v > 0.3 && over > (S.pro ? 0.05 : 0.2)) broke('curb', '연석에 닿았습니다', 4, [over, d, rt(c.s), S.v]); } }
-      else if (!inside(xs, c.s, 9)) { const over = lf(c.s) - 0.35 - c.lat; if (over > 0) { if (!opp(c.s) || md(c.s) > 1.6) push = Math.max(push, over); broke('line', '중앙선을 넘었습니다', 6, [over, d, lf(c.s), nl(c.s), S.v]); } }
+      if (l > 0) { const over = c.lat - edge(c.s) - (inside(xs, c.s, 8) || inside(g.geo.or, c.s + base) ? 4 : 0); if (over > 0) { push = Math.min(push, -over); if (S.v > 0.3 && over > 0.2) scrape = true, broke('curb', '연석에 닿았습니다', 4, [over, d, rt(c.s), S.v]); } }
+      else if (!inside(xs, c.s, 9)) { const over = lf(c.s) - 0.35 - c.lat; if (over > 0) { if (!opp(c.s) || md(c.s) > 1.6) push = Math.max(push, over); if (over > 0.2) scrape = true, broke('line', '중앙선을 넘었습니다', 6, [over, d, lf(c.s), nl(c.s), S.v]); } }
     }
-    if (push) { B.x += Math.cos(rear.h) * push; B.z += Math.sin(rear.h) * push; B.th -= B.r.psi * Math.min(1, dt * 4); S.v *= 1 - Math.min(0.5, dt * 2); }
+    if (push) { B.x += Math.cos(rear.h) * push; B.z += Math.sin(rear.h) * push; B.th -= B.r.psi * Math.min(1, dt * 4); if (scrape) S.v *= 1 - Math.min(0.5, dt * 2); }
     // 다른 차와 부딪침
     for (const c of B.cars) if (c.on && !c.free && Math.abs(c.s - (S.s - LEN / 2)) < LEN / 2 + 2.1 && Math.abs(c.lat - latBus(c.s)) < HALF + 0.85) {
+      if (!S.pro && Math.abs(c.lat - latBus(c.s)) > 1) { c.lat += Math.sign(c.lat - latBus(c.s)) * dt * 3; continue; }  // 쉬운 운전은 버스가 스스로 옆 차로로 가므로 옆에서 닿은 것은 세지 않고 비켜 준다
       if (c.s > S.s - 1) { S.v = Math.min(S.v, c.v * 0.7); c.v = Math.max(c.v, S.v) + 1; c.s = Math.max(c.s, S.s + 2.3); } else c.lat += Math.sign(c.lat - latBus(c.s)) * dt * 3;
-      if (!S.pro && Math.abs(c.lat - latBus(c.s)) > 1) continue;  // 쉬운 운전은 버스가 스스로 옆 차로로 가므로 옆에서 닿은 것은 세지 않는다
+      if (!S.pro && S.v < 2.5) continue;  // 쉬운 운전에서 천천히 가다 살짝 닿은 것은 봐준다
       S.rough = true; broke('hit', '다른 차와 부딪쳤습니다', 6, [c.s - S.s, c.lat, sideOf(c), latBus(c.s), c.v, S.v, c.j, nl(c.s)]);
     }
     // 신호와 제한속도
@@ -292,7 +311,7 @@ export default function makeBus(g) {
     if (!B.said && S.moved && L - S.s < Math.min(230, L * 0.6)) { B.said = true; say(notice()); flash(`이번 정류장은 ${g.st[S.i + 1].name}입니다`, 5000); }
     const off = locate(...body(NOSE - 1.6, HALF), S.s); B.gap = edge(off.s) - off.lat; const err = S.s - L;
     if (err > 30) { S.stops++; S.log.push([g.st[S.i + 1].name, Infinity]); S.combo = 0; if (g.lastSeg()) g.finish(); else { g.next(); flash('정류장을 그냥 지나쳤습니다'); } }
-    else if (S.v < 0.02 && S.moved && err > -5 && err < 5 && B.gap < 1.5 && !hold.up) { S.v = S.a = 0; S.phase = 'open'; S.err = err; }
+    else if (S.v < 0.02 && S.moved && err > -5 && err < 5 && B.gap < 3 && !hold.up) { S.v = S.a = 0; S.phase = 'open'; S.err = err; }
   }
   const door = () => { if (S.phase === 'open') g.arrive(S.err); };
   const resume = () => { if (S.phase === 'open') { S.phase = 'run'; S.moved = true; } };  // 문을 열기 전에 다시 가속하면 자리를 고쳐 세울 수 있다
@@ -306,7 +325,7 @@ export default function makeBus(g) {
     for (let s = 1; s <= L; s++) { const w = Math.min(v[s], Math.sqrt(u * u + 2 * 0.95 * Math.min(1, 8 / Math.max(u, 0.1)))); t += 2 / Math.max(0.5, u + w); u = w; }
     return t + 5 * sigs.filter(q => q.s > 0 && q.s < L).length;
   }
-  const begin = () => { B.red = null; S.ref = Math.ceil(pace() * (S.ev === 'fast' ? 1.06 : 1.15) + (S.ev === 'fast' ? 6 : 10)); flash(S.ev ? EV[S.ev][1] : S.k ? '' : S.pro ? '바닥의 초록 화살표를 따라 핸들을 직접 돌리세요' : '핸들은 스스로 돕니다. 가속과 브레이크를 누르고 계세요', S.ev || !S.k ? 6000 : 0); };
+  const begin = () => { B.red = null; S.ref = Math.ceil(pace() * (S.ev === 'fast' ? 1.12 : 1.25) + 10); flash(S.ev ? EV[S.ev][1] : S.k ? '' : S.pro ? '누르는 쪽으로 움직이고 놓으면 차로에 맞춰 섭니다' : '핸들은 스스로 돕니다. 가속과 브레이크를 누르고 계세요', S.ev || !S.k ? 6000 : 0); };
   const events = (i, seg) => [seg.dist >= 420 && 'slow', 'fast', 'rain', g.geo.turn.some(([a, b]) => a > g.geo.at[i] + 20 && b < g.geo.at[i + 1] - 10) && 'soft'];
   const notice = () => [`3217/now-${S.i + 1}`, S.i + 2 < g.st.length ? `3217/next-${S.i + 2}` : '3217/final'];
 
@@ -330,10 +349,11 @@ export default function makeBus(g) {
     $('doors').hidden = S.phase !== 'open'; $('hw').setAttribute('transform', `rotate(${(B.steer / LOCK * 420).toFixed(1)})`);
     const t = nextTurn(), d = t && t[0] - S.s, short = S.phase === 'run' && S.v < 0.02 && S.moved && left < 40;
     const msg = S.phase === 'doors' ? '문이 닫히는 중입니다' : S.phase === 'open' ? now < g.flashUntil ? g.flashText : Math.abs(S.err) > 1 || B.gap > 0.6 ? '문을 열거나 다시 움직여 자리를 맞추세요' : '문을 여세요'
-      : B.wait ? '신호를 기다립니다. 이 시간은 재지 않습니다' : short && left > 5 ? `정류장까지 ${left.toFixed(1)} m 남았습니다` : short && B.gap >= 1.5 ? `연석에 더 붙이세요. ${B.gap.toFixed(1)} m 떨어졌습니다` : left < -5 && S.phase === 'run' ? '정류장을 지나쳤습니다. 계속 가세요'
-      : now < g.flashUntil && g.flashText ? g.flashText : S.phase === 'run' && !S.moved && !hold.up ? '가속(↑)을 누르고 있으면 출발합니다' : k === 0 && near && S.v * S.v / 2 / 1.4 > q.s - S.s - 14 && S.v > 1 ? '빨간불입니다. 정지선 앞에 세우세요'
+      : B.hush > 0 ? S.pro ? '옆에 차가 있습니다' : '옆 차가 지나가면 차로를 옮깁니다' : B.wait ? '신호를 기다립니다. 이 시간은 재지 않습니다' : short && left > 5 ? `정류장까지 ${left.toFixed(1)} m 남았습니다` : short && B.gap >= 3 ? '차로가 멀어 문을 못 엽니다. 다음 정류장으로 가세요' : left < -5 && S.phase === 'run' ? '정류장을 지나쳤습니다. 계속 가세요'
+      : S.pro && t && d < 9 ? `${t[2] ? '왼쪽' : '오른쪽'}을 누르고 있으면 돕니다` : now < g.flashUntil && g.flashText ? g.flashText : S.phase === 'run' && !S.moved && !hold.up ? '가속(↑)을 누르고 있으면 출발합니다' : k === 0 && near && S.v * S.v / 2 / 1.4 > q.s - S.s - 14 && S.v > 1 ? '빨간불입니다. 정지선 앞에 세우세요'
+      : S.pro && Math.abs(B.side) > 1.7 && S.v > 1 && !B.dir ? `안내선이 ${B.side < 0 ? '오른쪽' : '왼쪽'} 차로에 있습니다`
       : d > 0 && d < 110 && S.v > 1 ? `${Math.ceil(d / 10) * 10} m 앞 ${t[2] ? '좌회전' : '우회전'}${S.v > 6 ? '. 20 km/h 아래로 줄이세요' : ''}` : '';
-    $('hint').hidden = !msg; text('hint', msg);
+    $('hint').hidden = !msg; text('hint', msg); const run = S.phase === 'run'; $('sL').classList.toggle('on', run && B.blink < 0); $('sR').classList.toggle('on', run && B.blink > 0);
   }
   function draw(camera) {
     autos.visible = cab.visible = true; const [x, z] = body(NOSE, 0); cab.position.set(x, 0, z); cab.rotation.y = -B.th; wheel.userData.spin.rotation.z = -B.steer / LOCK * 7.3;
@@ -346,12 +366,13 @@ export default function makeBus(g) {
     set(sn.motor.g, duck * 0.03 * Math.min(1, Math.abs(S.a) / 1.2 + 0.15) * Math.min(1, S.v / 1.5)); set(sn.pitch, 70 + 46 * S.v); set(sn.by.g, duck * 0.09 * Math.exp(-d / 9)); set(sn.byRate, 0.8);
   }
   const hide = () => { autos.visible = cab.visible = false; Object.keys(hold).forEach(k => { hold[k] = false; }); B.drag = 0; };
-  const reset = () => { Object.assign(B, { r: { ds: NOSE, lat: 0.45, psi: 0 }, front: 0.45, side: 0.45, steer: 0, gas: 0, brk: 0, clk: 0, over: 0, wait: false, cars: [], cool: {} }); };
+  const reset = () => { Object.assign(B, { r: { ds: NOSE, lat: 0.45, psi: 0 }, front: 0.45, side: 0.45, dir: 0, held: 0, push: false, goal: 0.45, hush: 0, blink: 0, steer: 0, gas: 0, brk: 0, clk: 0, over: 0, wait: false, cars: [], cool: {} }); };
   const shift = d => { for (const c of B.cars) if (c.free) { c.on = false; c.free = null; } else c.s -= d; };
   const press = (key, on) => {  // 가속·브레이크·핸들. 쉬운 운전의 좌우는 차로 바꾸기
     if (on && !hold[key] && !S.pro && (key === 'left' || key === 'right') && S.phase === 'run') {
-      const d = key === 'left' ? -1 : 1, j = Math.round((-lf(S.s) - W / 2) / W) + B.shift + d;
-      if (calm()) flash('정류장과 모퉁이 앞에서는 차로를 바꾸지 않습니다'); else if (j >= 0 && j < nl(S.s) && !(central(S.s) && j)) B.shift += d; else flash('그쪽에는 차로가 없습니다');
+      const own = laneNo(0, S.s), j = (B.lane ?? own) + (key === 'left' ? -1 : 1);
+      if (central(S.s)) flash('중앙 버스차로에서는 차로를 바꾸지 않습니다'); else if (j < 0 || j >= nl(S.s)) flash('그쪽에는 차로가 없습니다');
+      else if (j !== own && room() < 100 + 40 * Math.abs(j - own)) flash(L - S.s < 200 ? '정류장이 가까워 이 차로로 갑니다' : '모퉁이가 가까워 이 차로로 갑니다'); else B.lane = j === own ? null : j;
     }
     hold[key] = on; if (on && key === 'up') resume();
   };
