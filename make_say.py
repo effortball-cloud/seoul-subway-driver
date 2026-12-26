@@ -49,7 +49,8 @@ STOP = {  # 이름과 읽는 말이 다른 정류장. 나머지는 이름과 부
 NUM = "영일이삼사오육칠팔구"
 RAIL = {**{str(n): (NUM[n] + "호선", f"Line {n}") for n in range(1, 10)}, "gj": ("경의중앙선", "the Gyeongui Jungang Line"), "sb": ("수인분당선", "the Suin Bundang Line"),
         "sbd": ("신분당선", "the Shinbundang Line"), "sl": ("신림선", "the Sillim Line"), "ap": ("공항철도", "the Airport Railroad"), "ui": ("우이신설선", "the Ui Sinseol Line"),
-        "sh": ("서해선", "the Seohae Line"), "gc": ("경춘선", "the Gyeongchun Line"), "gtx": ("지티엑스 에이 노선", "G T X A")}
+        "sh": ("서해선", "the Seohae Line"), "gc": ("경춘선", "the Gyeongchun Line"), "gtx": ("지티엑스 에이 노선", "G T X A"),
+        "uj": ("의정부경전철", "the Uijeongbu Light Rail"), "i1": ("인천 일호선", "Incheon Line 1"), "i2": ("인천 이호선", "Incheon Line 2")}
 slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s["en"].lower()).strip("-")  # game.js 의 slug 와 같다
 
 def texts():
@@ -59,10 +60,10 @@ def texts():
         for s in l["st"]:
             n = re.sub(r"\d", lambda m: NUM[int(m[0])], s["name"])
             t["ko-" + slug(s)] = f"이번 역은 {n}입니다." if n.endswith("역") else f"이번 역은 {n}, {n}역입니다."
-            t["en-" + slug(s)] = f"This stop is {s['en'].replace('&', 'and') if ' ' in s['en'] and not s['en'].endswith('-ga') else n.replace('을지로입구', '을지로일가')}."  # City Hall 처럼 옮긴 이름은 영어로. 소리대로 적은 이름은 한글로 줘야 한국어 발음으로 읽는다
+            t["en-" + slug(s)] = f"This stop is {s['en'].replace('&', 'and') if ' ' in s['en'] and not s['en'].endswith(('-ga', 'Jungang')) else n.replace('을지로입구', '을지로일가')}."  # City Hall 처럼 옮긴 이름은 영어로. 소리대로 적은 이름은 한글로 줘야 한국어 발음으로 읽는다
             if "to" in s:
                 k, e = zip(*(RAIL[x] for x in s["to"])); code = "-".join(s["to"])
-                t["ko-to-" + code] = ", ".join(k) + (" 열차로" if k[-1].endswith("노선") else "로" if k[-1][-1] in "도" else "으로") + " 갈아타실 분은 이번 역에서 내리시기 바랍니다."
+                t["ko-to-" + code] = ", ".join(k) + (" 열차로" if k[-1].endswith("노선") else "로" if k[-1][-1] in "도철" else "으로") + " 갈아타실 분은 이번 역에서 내리시기 바랍니다."
                 t["en-to-" + code] = "You can transfer to " + (", ".join(e[:-1]) + " and " + e[-1] if len(e) > 1 else e[0]) + "."
     t["3217/doors"] = "문이 닫힙니다."; t["3217/final"] = "이 버스의 마지막 정류장입니다. 두고 내리시는 물건이 없는지 확인해 주시기 바랍니다."
     for b in BUSES:

@@ -386,9 +386,9 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
     if (!geo.high) { if (o.len > 150) o.Y = o.S.map(() => line.id === 4 && gap(...o.P[o.P.length >> 1]) < 40 ? -1.4 : -5); continue; }
     const c = o.P.map(p => closest(...p)), k = c.reduce((m, v, i) => v[0] < c[m][0] ? i : m, 0);
     const ground = spanOf(OPEN, c[k][1]) && !spanOf(HIGH, c[k][1]), way = o.P.map((p, i) => { const [ax, ay] = track(c[i][1] - 5), [bx, by] = track(c[i][1] + 5), l = Math.hypot(bx - ax, by - ay); return [(by - ay) / l, (ax - bx) / l, ((p[0] - ax) * (by - ay) - (p[1] - ay) * (bx - ax)) / l]; });  // 선로 오른쪽 방향과 선로에서 오른쪽으로 떨어진 거리
-    if (ground && c[k][0] < 16 && [-1, 1].every(e => way.some((v, i) => c[i][0] < 50 && v[2] * e > 6))) { climb(o, o.S[k], 10); continue; }
-    if (o.len > 150) o.Y = o.P.map((p, i) => c[i][0] < 60 && spanOf(HIGH, c[i][1]) ? Math.min(-5, rise(...p) + 7) : rise(...p) + 7);  // 고가 선로 옆에서는 그 밑으로
-    if (ground) o.P = o.P.map((p, i) => { const [nx, ny, d] = way[i], m = o.w / 2 + 12 - Math.abs(d); return c[i][0] < 50 && m > 0 ? [p[0] + nx * m * Math.sign(d || 1), p[1] + ny * m * Math.sign(d || 1)] : p; });  // 나란한 고가도로가 선로에 겹치지 않게 민다
+    if (ground && c[k][0] < 16 && [-1, 1].every(e => way.some((v, i) => c[i][0] < 50 && v[2] * e > 6))) { climb(o, o.S[k], 10); o.Y = o.Y.map((y, i) => Math.max(y, 8 - 0.2 * Math.max(0, c[i][0] - 24))); continue; }  // 비스듬히 넘는 길은 선로를 벗어날 때까지 높게 둔다
+    if (o.len > 150) o.Y = o.P.map((p, i) => c[i][0] > 60 ? rise(...p) + 7 : spanOf(HIGH, c[i][1]) ? Math.min(-5, rise(...p) + 7) : Math.max(7.6, rise(...p) + 7));  // 고가 선로 옆에서는 그 밑으로, 터널과 땅 위 선로 옆에서는 천장(5.2)과 전선보다 위로
+    if (ground || ![-1, 1].every(e => way.some((v, i) => c[i][0] < 50 && spanOf(OPEN, c[i][1]) && v[2] * e > 6))) o.P = o.P.map((p, i) => { const [nx, ny, d] = way[i], m = o.w / 2 + 12 - Math.abs(d); return c[i][0] < 50 && m > 0 && (ground || spanOf(OPEN, c[i][1])) ? [p[0] + nx * m * Math.sign(d || 1), p[1] + ny * m * Math.sign(d || 1)] : p; });  // 나란한 고가도로가 선로에 겹치지 않게 민다
   }
   for (let t = 0; t < 2; t++) for (const o of roads) if (!o.br) for (const k of ends(o)) { const v = lift.get(o.P[k].join()); if (v > rise(...o.P[k]) + 0.5) climb(o, o.S[k], v); }
   for (const { w, br, P, S, len, Y } of roads) {
@@ -1174,7 +1174,7 @@ async function pick(k) {
     if (want !== k) return;  // 받는 사이에 다른 노선을 골랐다
   }
   go('운전 시작', false); setLine(k); if (line.bus) bus.reset();
-  $('about').textContent = line.bus ? '실제 길과 정류장 자리로 달립니다. 신호와 차량은 어림입니다.' : geo.high ? '거리는 지도로 쟀고 시간은 어림입니다.' : '실제 역간거리와 운행 시간으로 달립니다.';
+  $('about').textContent = line.bus ? '실제 길과 정류장 자리로 달립니다. 신호와 차량은 어림입니다.' : line.id === 63 ? '거리는 지도로 쟀고 시간은 어림입니다.' : geo.high ? '서울교통공사 구간은 실제 운행 시간이고 나머지는 어림입니다.' : '실제 역간거리와 운행 시간으로 달립니다.';
   Object.assign(S, { s: 0, v: 0, t: 0, k: 0, total: 0, combo: 0, plan: [null], ev: null, ref: st[0].time ?? 0, moved: false }); build();
   $('from').innerHTML = (line.loop ? st : st.slice(0, -1)).map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
   $('len').innerHTML = `<option value="5">5개 ${line.bus ? '정류장' : '역'}</option><option value="0">${line.loop ? '한 바퀴' : `${st[N - 1].name}까지`}</option>`;
@@ -1309,7 +1309,7 @@ $('sound').onclick = () => { say([]); S.sound = !S.sound; wake(); $('sound').tex
 
 const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, depart, next, finish, lastSeg, swarm, SBOX, SCYL, solid, within, get orig() { return orig; },
   rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, get POST() { return POST; }, get world() { return world; }, get geo() { return geo; }, get line() { return line; }, get st() { return st; }, get flashText() { return flashText; }, get flashUntil() { return flashUntil; } });
-setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : 0);
+setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : LINES.findIndex(l => l.id === 2));  // 처음에는 지도가 가벼운 2호선
 if (dare) { $('from').value = dare.from; $('len').value = dare.len; best(); }
 [...Object.values(T), ...Object.values(M).map(m => m.map)].forEach(t => t && t.isTexture && renderer.initTexture(t)); renderer.compile(scene, camera);  // 처음 지상으로 나올 때 멈칫하지 않게 미리 올린다
 requestAnimationFrame(frame);

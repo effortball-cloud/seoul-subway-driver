@@ -11,9 +11,9 @@ from scipy.spatial import cKDTree
 PBF = (pathlib.Path.home() / "데이터창고/지도/OSM/south-korea-latest.osm.pbf").as_posix()  # https://download.geofabrik.de/asia/south-korea.html
 HERE = pathlib.Path(__file__).parent
 OUT = HERE / "game" / "geo"
-ROUTE = {2: 4729409, 4: 2718884, 63: 5993212}   # 내선순환, 불암산 → 오이도, 문산 → 용문
+ROUTE = {2: 4729409, 4: 2718884, 63: 5993212, 1: 16850861, 3: 443803}   # 내선순환, 불암산 → 오이도, 문산 → 용문, 연천 → 인천, 대화 → 오금
 SEOUL = (37.42, 37.74, 126.74, 127.30)  # 한강 조각이 잘리지 않게 넉넉히
-BOX = {2: SEOUL, 4: SEOUL, 63: (37.42, 37.92, 126.68, 127.66)}
+BOX = {2: SEOUL, 4: SEOUL, 63: (37.42, 37.92, 126.68, 127.66), 1: (37.42, 38.13, 126.58, 127.12), 3: (37.42, 37.74, 126.70, 127.30)}
 LINES = {l["id"]: l for l in json.loads((HERE / "game" / "data.js").read_text(encoding="utf-8").split("export const LINES = ")[1].rstrip().rstrip(";"))}
 STEP = 10      # 선로 점 간격(m)
 NEAR, FAR = 260, 900  # 건물: 가까운 것은 모두, 먼 것은 30 m 넘는 것만
@@ -160,9 +160,9 @@ if __name__ == "__main__":
         if sys.argv[1:] and str(no) not in sys.argv[1:]: continue
         if loaded != BOX[no]: loaded = BOX[no]; load(loaded)
         line = LINES[no]; st = line["st"]
-        ground = any(x.get("low") for x in st)  # 땅 위를 달리는 노선(경의중앙선). 나머지 노선의 바깥은 모두 고가다
+        ground = any(x.get("low") for x in st)  # 땅 위를 달리는 노선(1·3호선과 경의중앙선). 나머지 노선의 바깥은 모두 고가다
         refs, ty = db.execute(f"SELECT refs, ref_types FROM rels WHERE id={rid}").fetchone()
-        ways = [w for r, t in zip(refs, ty) if t == "way" for w in db.execute(f"SELECT tags, refs FROM ways WHERE id={r}").fetchall() if w[0].get("railway")]
+        ways = [w for r, t in zip(refs, ty) if t == "way" for w in db.execute(f"SELECT tags, refs FROM ways WHERE id={r}").fetchall() if w[0].get("railway") not in (None, "platform")]
         chain, op, hi = [], [], []
         for k, (t, r) in enumerate(ways):  # 순서대로 이어 붙이며 방향을 맞춘다
             if k == 0: r = r if r[-1] in (ways[1][1][0], ways[1][1][-1]) else r[::-1]
@@ -186,7 +186,7 @@ if __name__ == "__main__":
         if ground: o = tidy(o, 70, 40)
         tree = cKDTree(f); at = []
         for x in st:
-            key = re.sub(r"역$", "", x["name"]); pos = stops.get(key)
+            pos = stops.get(x["name"]) or stops.get(re.sub(r"역$", "", x["name"]))
             if pos is None: print("  정차점 없음", x["name"]); pos = ((x["pos"][1] - LON0) * 111320 * math.cos(math.radians(LAT0)), (x["pos"][0] - LAT0) * 110950)
             dd, k = tree.query(pos); at.append(q[k]); x["off"] = dd
         # 지도의 정차점과 공식 좌표가 서로 100 m쯤 어긋난다. 둘의 가운데를 잡되 역 사이 거리는 공식 역간거리에 맞춘다(최소제곱)
@@ -201,7 +201,7 @@ if __name__ == "__main__":
         fit = np.linalg.lstsq(A, y, rcond=None)[0]
         print("  정차 위치 옮긴 거리 최대", round(np.abs(fit - un).max()))
         at = [float(v % D) if line["loop"] else float(max(0, v)) for v in fit]
-        if ground: at = [float(v) for v in mark]  # 공식 역간거리가 없는 노선은 정차점을 그대로 쓴다. 공식 좌표(역 가운데)보다 80 m쯤 앞이라 8량 열차 머리 자리와 맞는다
+        if ground and no != 3: at = [float(v) for v in mark]  # 공식 역간거리가 거의 없는 노선은 정차점을 그대로 쓴다. 공식 좌표(역 가운데)보다 80 m쯤 앞이라 열차 머리 자리와 맞는다
         diff = [(st[i]["name"], round((at[(i + 1) % n] - at[i]) % D), st[i]["dist"]) for i in range(m)]
         print(line["name"], "선로 길이", round(s[-1]), "역과 정차점 거리 최대", round(max(x["off"] for x in st)), "\n  역간거리와 다른 정도 최대", max(abs(z[1] - z[2]) for z in diff), "m")
         # 지상 구간 [시작, 끝] (선로 거리)

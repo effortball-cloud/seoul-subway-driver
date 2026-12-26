@@ -127,11 +127,11 @@
 
   @media (max-height: 520px) and (min-width: 600px) {  /* 눕힌 폰: 두 칸으로 놓아 시작 버튼까지 한눈에 */
     .box { padding: 14px 22px; scrollbar-width: none; }
-    #menu .box { width: 520px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+    #menu { padding: 8px 20px; } #menu .box { width: 520px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
     #menu .box > * { grid-column: 1 / -1; } #menu h1 { font-size: 22px; margin-top: 0; align-self: center; } #about { display: none; }
     #menu .box > label { grid-column: 1; grid-row: 4; } #menu .box > select { grid-column: 1; grid-row: 5; }
     #menu .box > label[for=len], #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
-    #menu .box > h1 { grid-column: 1; grid-row: 1; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; margin-top: 10px; } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 11px 2px; } #how { display: none; }
+    #menu .box > h1 { grid-column: 1; grid-row: 1; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; margin-top: 10px; grid-template-columns: repeat(4, 1fr); } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 9px 2px; } #how { display: none; }
     #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 12px; } #dare { margin-top: 10px; padding: 8px 12px; } #dare:not([hidden]) + #best { display: none; }
     #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
     #end .box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } #end .box > * { grid-column: 1; } #end .badge { justify-self: start; } #end .box > dl { grid-column: 2; grid-row: 1 / 6; margin-top: 0; align-self: center; }
