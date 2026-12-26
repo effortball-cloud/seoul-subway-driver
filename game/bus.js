@@ -314,15 +314,16 @@ export default function makeBus(g) {
       const far = S.s + S.v * 3 + 10; goal = clamp(goal, Math.max(lf(S.s), Math.min(0, lf(far))) + HALF + 0.1, Math.max(0.45, Math.min(edge(S.s), edge(far)) - HALF - 0.1));  // 앞에서 좁아지는 턱도 미리 피한다
     } else {
       if (B.lane !== null && (room() < 60 + 40 * Math.abs(B.side) / W || central(S.s))) { B.lane = null; if (S.v > 1) flash('다시 안내선 차로로 돌아갑니다'); }
-      goal = B.goal = B.lane === null ? want(S.s) : Math.max(want(S.s), want(S.s + 50)); const far = goal - B.side;  // 앞에서 왼쪽 차로가 없어지면 미리 오른쪽으로 옮긴다
+      goal = B.goal = Math.min(B.lane === null ? want(S.s) : Math.max(want(S.s), want(S.s + 50)), Math.max(0.45, Math.min(edge(S.s), edge(S.s + 50)) - HALF - 0.1)); const far = goal - B.side;  // 앞에서 왼쪽 차로가 없어지면 미리 오른쪽으로 옮긴다
       if (!turn && Math.abs(far) > 0.9) { B.blink = Math.sign(far); if (Math.abs(B.r.lat - B.side) < 0.8 && beside(B.side, goal) && (B.lane !== null || room() > 50 + 25 * Math.abs(far) / W)) { goal = Math.max(B.side, lf(S.s) + HALF + 0.1); B.hush = 0.4; } }  // 옆 차가 지나갈 때까지 기다린다
     }
     B.hush = Math.max(0, (B.hush ?? 0) - dt); B.side += clamp(goal - B.side, -slide, slide) * (S.pro && Math.abs(u) > 0.15 ? Math.abs(u) : 1);
     aim = go ? clamp(Math.atan(BASE * k / (1 - k * B.r.lat)) + clamp(-0.09 * clamp(B.r.lat - B.side, -1.5, 1.5) - 0.85 * B.r.psi, -soft, soft), -LOCK, LOCK) : 0;
     B.steer += clamp(aim - B.steer, -dt * 0.9, dt * 0.9);
     B.th += S.v * Math.tan(B.steer) / BASE * dt; B.x += Math.sin(B.th) * S.v * dt; B.z -= Math.cos(B.th) * S.v * dt;
-    const sway = S.v * S.v * Math.abs(Math.tan(B.steer)) / BASE > SWAY; if (sway) S.rough = true;
-    if (sway || S.a < -2.8) { please(-10 * dt); if (once('sway', 6)) flash('손님들이 휘청였습니다'); }
+    const sway = (S.pro || turn) && S.v * S.v * Math.abs(Math.tan(B.steer)) / BASE > SWAY;  // 쉬운 운전은 핸들이 스스로 도니 모퉁이 빠르기만 본다
+    if (sway) S.rough = true;
+    if (sway || S.a < -2.8) { please((S.a < -2.8 ? -10 : -4) * dt); if (once('sway', 6)) flash('손님들이 휘청였습니다'); }
     if (S.ev === 'soft' && inside(turns, S.s, 0) && S.v > 16.5 * KMH) S.fail = true;
 
     const rear = locate(B.x, B.z, sr + S.v * dt), nose = locate(...body(NOSE, 0), S.s + S.v * dt), was = S.s;
@@ -415,7 +416,7 @@ export default function makeBus(g) {
   const press = (key, on) => {  // 가속·브레이크·핸들. 쉬운 운전의 좌우는 차로 바꾸기
     if (on && !hold[key] && !S.pro && (key === 'left' || key === 'right') && S.phase === 'run') {
       const own = laneNo(0, S.s), j = (B.lane ?? own) + (key === 'left' ? -1 : 1);
-      if (central(S.s)) flash('중앙 버스차로에서는 차로를 바꾸지 않습니다'); else if (j < 0 || j >= nl(S.s)) flash('그쪽에는 차로가 없습니다');
+      if (central(S.s)) flash('중앙 버스차로에서는 차로를 바꾸지 않습니다'); else if (j < 0 || j >= nl(S.s) || laneLat(j, S.s) + HALF > edge(S.s)) flash('그쪽에는 차로가 없습니다');
       else if (j !== own && room() < 100 + 40 * Math.abs(j - own)) flash(L - S.s < 200 ? '정류장이 가까워 이 차로로 갑니다' : '모퉁이가 가까워 이 차로로 갑니다'); else B.lane = j === own ? null : j;
     }
     hold[key] = on; if (on && key === 'up') resume();
