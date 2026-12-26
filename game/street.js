@@ -32,7 +32,7 @@ export default function makeStreet(g, R) {
 
   // ── 걷는 사람. 앞모습은 people, 뒷모습과 옆모습은 walk 그림의 여덟 칸 ──
   const NUM = 44; let folk = [], doors = [], bridges = [], dice = Math.random;
-  const crowd = [M.man.map, photo('walk')].map(map => { const n = NUM + 24, q = new THREE.BufferGeometry(), idx = []; for (let k = 0; k < n; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 8), 2)); q.setIndex(idx); const m = new THREE.Mesh(q, mat({ map, alphaTest: 0.5 })); m.frustumCulled = m.visible = false; g.scene.add(m); return { m, q, n: 0 }; });
+  const crowd = [M.man.map, photo('walk')].map(map => { const n = NUM + 36, q = new THREE.BufferGeometry(), idx = []; for (let k = 0; k < n; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 8), 2)); q.setIndex(idx); const m = new THREE.Mesh(q, mat({ map, alphaTest: 0.5 })); m.frustumCulled = m.visible = false; g.scene.add(m); return { m, q, n: 0 }; });
   const edgeOf = p => p.d > 0 ? R.rt : R.outer;
   function spawn(p, s) { p.s = s; p.d = dice() < 0.6 ? 1 : -1; p.go = dice() < 0.5 ? 1 : -1; p.v = 1 + dice() * 0.6; p.off = 2.75 + dice() * 0.9; p.c = Math.floor(dice() * 8); p.h = 1.56 + dice() * 0.26; p.t = dice() * 9; }
   function step(dt) { for (const p of folk) { p.s += p.go * p.v * dt; p.t += dt; if (p.s < S.s - 12 || p.s > S.s + 190) spawn(p, S.s + 90 + dice() * 95); } }
@@ -46,12 +46,14 @@ export default function makeStreet(g, R) {
       if (p.s + R.base() < 2 || p.s + R.base() > g.geo.len - 2 || doors.some(q => q[2] === p.d && p.s > q[0] - 1 && p.s < q[1] + 1)) continue;
       const over = bridges.find(q => p.s > q[0] - 2 && p.s < q[1] + 2), q = pt(p.s, edgeOf(p)(p.s) + p.d * (over ? 0.9 : p.off)); put(p.go > 0 ? 1 : 0, q.x, 0.16, q.z, p.h, p.go > 0 ? p.c % 4 : p.c, false, p.t);
     }
+    for (const p of R.fares()) { const q = pt(p.s, p.lat); put(0, q.x, 0.16, q.z, p.h, p.c, false, p.t); }  // 우리 버스를 기다리는 손님과 뛰어오는 손님
     R.sigs().filter(q => q.s > S.s - 1 && q.s < S.s + 120).slice(0, 3).forEach((q, n) => {  // 우리가 빨간불이면 횡단보도를 건넌다
       const [k, left] = R.light(q); if (k) return; const stop = R.stopOf(q), t = stop - left - 1.5, a = R.rt(q.s) + 0.5, b = R.outer(q.s) - 0.5, v = Math.max(1.2, (a - b) / (stop - 5));
       for (let i = 0; i < 7; i++) { const go = i % 2 ? 1 : -1, w = v * (t - hash(i + q.s) * 2.5), l = go < 0 ? a - w : b + w; if (w < 0 || w > a - b) continue; const p = pt(q.s + 2 + hash(i * 3 + q.s) * 2.6, l); put(1, p.x, 0.02, p.z, 1.58 + hash(i + 40) * 0.22, 4 + (i * 3 + n) % 4, go > 0, t + i); }
     });
     for (const c of crowd) { c.q.setDrawRange(0, c.n * 6); c.q.attributes.position.needsUpdate = c.q.attributes.uv.needsUpdate = true; c.m.visible = c.n > 0; }
   }
+  const leave = n => folk.sort((a, b) => a.s - b.s).slice(0, n).forEach((p, k) => { p.s = S.s - 4 - k; p.d = 1; p.go = k % 2 ? -1 : 1; });  // 내린 손님은 보도를 걸어간다
   const hide = () => { for (const c of crowd) c.m.visible = false; };
 
   // segs: [[오른쪽 보도 토막들], [왼쪽 보도 토막들]]
@@ -122,5 +124,5 @@ export default function makeStreet(g, R) {
     swarm(g.world, SBOX, gear); swarm(g.world, SCYL, tube);
     dice = rng(S.seed + S.i * 13); if (!folk.length) folk = Array.from({ length: NUM }, () => ({})); for (const p of folk) spawn(p, S.s - 10 + dice() * 190);
   }
-  return { build, step, draw, hide };
+  return { build, step, draw, hide, leave };
 }

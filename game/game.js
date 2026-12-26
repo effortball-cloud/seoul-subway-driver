@@ -933,10 +933,11 @@ function arrive(err) {
   const chain = good ? 5 * Math.min(S.combo - 1, 5) : 0;
   const ok = (line.bus || err <= 3) && { soft: !S.fail, slow: !S.fail && (!S.pro || line.bus || S.horned), fast: late <= 0, rain: good, coast: S.pow <= POWER, lead: !S.fail }[S.ev];
   if (S.ev) { S.tried++; S.won += +!!ok; }
-  const pts = Math.max(0, stop + time + (S.rough ? 0 : 10) + chain + (ok ? BONUS : 0) - 10 * S.viol);  // 규칙을 어길 때마다 -10
+  if (line.bus) bus.alight(good, late);
+  const pts = Math.max(0, stop + time + (line.bus ? Math.round(S.mood / 10) : S.rough ? 0 : 10) + chain + (ok ? BONUS : 0) - 10 * S.viol);  // 규칙을 어길 때마다 -10
   if (!lastSeg()) setTimeout(cover, 60, nx(S.i));  // 결과를 보는 동안 다음 풍경을 만들어 출발이 끊기지 않게 한다
   S.total += pts; S.stops++; S.log.push([st[nx(S.i)].name, e]); S.phase = 'dwell'; S.last = { err, late, pts, ok, chain };
-  if (snd) { arriveSnd(snd, snd.c.currentTime, line.bus || err <= 3); if (good) jingle(snd, snd.c.currentTime + 0.1); }
+  if (snd) { arriveSnd(snd, snd.c.currentTime, line.bus || err <= 3); if (good) jingle(snd, snd.c.currentTime + 0.1); if (line.bus && S.on) chime(snd, snd.c.currentTime + 2, Array(Math.min(S.on, 6)).fill(1760), 0.3); }  // 손님이 탈 때마다 카드 찍는 소리
   $('cName').textContent = `${st[nx(S.i)].name} 도착`;
   $('cPts').textContent = pts;
   $('cGood').hidden = !good; $('cGood').textContent = S.combo > 1 ? `정위치 ${S.combo}연속 +${chain}` : '정위치';
@@ -947,7 +948,7 @@ function arrive(err) {
   $('depart').textContent = lastSeg() ? '운행 결과 보기' : line.bus ? '문 닫고 출발' : '출입문 닫고 출발';
   $('cErr').textContent = line.bus ? `앞뒤 ${e.toFixed(1)} m · 연석 ${Math.max(0, bus.B.gap).toFixed(1)} m` : err > 3 ? `${e.toFixed(1)} m 지나쳐 문을 못 엽니다` : `${e.toFixed(2)} m ${err >= 0 ? '지나침' : '못 미침'}`;
   $('cTime').textContent = `${clock(S.t)} · 기준 ${clock(S.ref)}`;
-  $('cRide').textContent = S.rough ? line.bus ? '급하게 움직임' : '급제동 있음' : '좋음';
+  $('cRide').textContent = line.bus ? `${Math.round(S.mood)}%` : S.rough ? '급제동 있음' : '좋음'; if (line.bus) $('cFare').textContent = `${S.on}명 타고 ${S.off}명 내림`;
   $('cPro').textContent = S.viol ? `${S.viol}번 어김 -${10 * S.viol}` : '모두 지킴'; $('cPro').className = S.viol ? 'pro rule late' : 'pro rule';
   $('card').hidden = false;
 }
@@ -986,6 +987,7 @@ function finish() {
   $('eCombo').textContent = `${S.best}회`;
   $('eWon').textContent = S.tried ? `${S.won} / ${S.tried}` : '없음';
   $('ePro').textContent = `${S.broke}번`;
+  if (line.bus) { $('eFare').textContent = `${S.rode}명`; $('eMood').textContent = `${Math.round(S.mood)}%`; }
   $('eBest').textContent = S.total > old ? '새 기록' : `${old}점`;
   const d = dared(), gap = d && S.total - d.score;
   $('eDareN').hidden = $('eDare').hidden = !d;
@@ -1015,7 +1017,7 @@ function drawCard() {  // 1080×1350 그림. 배경은 마지막 역에 서 있�
   F(800, 38); put(`${line.name}${S.pro ? line.bus ? ' 기사 모드' : ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
   F(800, 64); put(`${st[+$('from').value].name} → ${st[nx(S.i)].name}`, 80, 204, '#fff', 'left', W - 160);
   F(900, 330); put($('eGrade').textContent, 70, 530, '#ffb020');
-  F(800, 120); put(`${S.total}점`, W - 80, 440, '#fff', 'right'); F(700, 38); put(`정위치 ${S.good} / ${S.stops}`, W - 80, 508, '#aeb6bf', 'right');
+  F(800, 120); put(`${S.total}점`, W - 80, 440, '#fff', 'right'); F(700, 38); put(`정위치 ${S.good} / ${S.stops}`, W - 80, 508, '#aeb6bf', 'right'); if (line.bus) put(`모신 손님 ${S.rode}명 · 만족도 ${Math.round(S.mood)}%`, W - 80, 560, '#aeb6bf', 'right');
   const top = [...S.log].sort((a, b) => a[1] - b[1])[0], rows = S.log.length > 5 ? [...S.log].sort((a, b) => a[1] - b[1]).slice(0, 5) : S.log;
   g.fillStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.roundRect(80, 600, W - 160, 190, 28); g.fill();
   F(700, 36); put(`가장 정확히 세운 ${line.bus ? '정류장' : '역'}`, 120, 662, '#aeb6bf'); F(800, 76); put(top[0], 120, 750, '#fff', 'left', 520); put(cm(top[1]), W - 120, 750, '#3ddc84', 'right');
@@ -1036,6 +1038,7 @@ function sendCard() {
 function depart() {
   if (lastSeg()) return finish();
   $('card').hidden = true;
+  if (line.bus && S.phase === 'dwell' && bus.runner()) return;  // 뛰어오는 손님을 태우거나 두고 가면 다시 온다
   if (S.last.err > 3 && !line.bus) { next(); S.phase = 'run'; return; }  // 문을 못 열었으면 닫을 문도 없다
   S.phase = 'doors'; S.wait = DOOR_WAIT;
   if (snd) departSnd(snd, snd.c.currentTime);
@@ -1263,7 +1266,7 @@ const PEDAL = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arro
 addEventListener('keyup', e => { if (line?.bus && PEDAL[e.code]) bus.press(PEDAL[e.code], false); });
 addEventListener('blur', () => { for (const k in bus.hold) bus.hold[k] = false; });
 addEventListener('keydown', e => {
-  if (line?.bus && (S.phase === 'run' || S.phase === 'open' || S.phase === 'doors') && (PEDAL[e.code] || e.key === 'Enter')) {
+  if (line?.bus && (S.phase === 'run' || S.phase === 'open' || S.phase === 'doors' || S.phase === 'late') && (PEDAL[e.code] || e.key === 'Enter')) {
     e.preventDefault(); if (e.repeat) return;
     return PEDAL[e.code] ? bus.press(PEDAL[e.code], true) : bus.door();
   }
@@ -1304,7 +1307,7 @@ $('bLink').onclick = sendLink; $('bCard').onclick = openCard; $('bSave').onclick
 addEventListener('hashchange', () => location.reload());  // 열린 채로 다른 도전 링크를 누른 경우
 $('sound').onclick = () => { say([]); S.sound = !S.sound; wake(); $('sound').textContent = `소리 ${S.sound ? '켜짐' : '꺼짐'}`; };
 
-const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, next, finish, lastSeg, swarm, SBOX, SCYL, solid, within, get orig() { return orig; },
+const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, depart, next, finish, lastSeg, swarm, SBOX, SCYL, solid, within, get orig() { return orig; },
   rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, get POST() { return POST; }, get world() { return world; }, get geo() { return geo; }, get line() { return line; }, get st() { return st; }, get flashText() { return flashText; }, get flashUntil() { return flashUntil; } });
 setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : 0);
 if (dare) { $('from').value = dare.from; $('len').value = dare.len; best(); }

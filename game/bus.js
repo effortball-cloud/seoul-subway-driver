@@ -13,7 +13,7 @@ export default function makeBus(g) {
     rain: ['비 오는 날', '길이 미끄러워 제동이 덜 듭니다. 정류장 1 m 안에 세우세요'],
     soft: ['서 계신 승객', '모퉁이에서 몸이 쏠리지 않게 15 km/h 아래로 도세요'],
   };
-  const B = { x: 0, z: 0, th: 0, steer: 0, gas: 0, brk: 0, lane: null, blink: 0, side: 0, r: { ds: NOSE, lat: 0.45, psi: 0 }, clk: 0, cars: [], drag: 0, gap: 9, cool: {}, over: 0, wait: false, said: false, front: 0.45 };
+  const B = { x: 0, z: 0, th: 0, steer: 0, gas: 0, brk: 0, lane: null, blink: 0, side: 0, r: { ds: NOSE, lat: 0.45, psi: 0 }, clk: 0, cars: [], drag: 0, gap: 9, cool: {}, over: 0, wait: false, said: false, front: 0.45, queue: [], run: null, lost: 0 };
   const hold = { up: false, down: false, hard: false, left: false, right: false };
   let base = 0, L = 0, sigs = [], lims = [], turns = [], xs = [], isles = [], heads = [];
 
@@ -61,7 +61,7 @@ export default function makeBus(g) {
 
   // ── 길과 정류장 만들기: 이번 정류장에서 다음 정류장 너머까지 ──
   const flat = (order, a, b, m, quads) => { const n = g.world.children.length; ribbon(a, b, m, quads); if (g.world.children.length > n) g.world.children.at(-1).renderOrder = order; };
-  const street = makeStreet(g, { W, WALK, P, PAINT, flat, lf, rt, outer, nl, central, laneLat, limAt, light, locate: (...a) => locate(...a), car: () => KIND[0], tints: () => HUE, base: () => base, sigs: () => sigs, xs: () => xs, stopOf: q => CYCLE[q.kind][1] });
+  const street = makeStreet(g, { W, WALK, P, PAINT, flat, lf, rt, outer, nl, central, laneLat, limAt, light, locate: (...a) => locate(...a), car: () => KIND[0], tints: () => HUE, base: () => base, sigs: () => sigs, xs: () => xs, stopOf: q => CYCLE[q.kind][1], fares: () => B.run ? [...B.queue, B.run] : B.queue });
   const strip = (l, w) => [s => [l(s) - w / 2, 0], s => [l(s) + w / 2, 0]];
   function build() {
     base = g.geo.at[S.i]; L = g.st[S.i].dist;
@@ -134,7 +134,7 @@ export default function makeBus(g) {
       }), [[s + 0.55, e + 0.55, 1.75, 0.95, 1.25, 0, 1]], 0);
       cards(M.poster, [[s - 8.42, e + deep - 0.72, 0.45, 1.25, 1.65, ...[[0, 0.25], [0.25, 0.5], [0.5, 0.75], [0.75, 1]][Math.floor(r() * 4)]]], 0); boxes(P.dark, [[s - 8.36, e + deep - 0.72, 1.27, 1.4, 1.85, 0.08], [s - 1.7, e + deep - 0.72, 2.28, 1.15, 0.42, 0.1]]);
       cards(sign(1.05, 0.34, (c, w, h) => { box(c, '#0b0d0f', 0, 0, w, h); c.textBaseline = 'middle'; c.font = `800 ${h * 0.52}px "Malgun Gothic", sans-serif`; c.fillStyle = '#ffb020'; c.fillText(g.line.id, w * 0.05, h * 0.53); c.fillStyle = '#5fe08a'; c.textAlign = 'right'; c.fillText(i === S.i ? '출발' : '곧 도착', w * 0.95, h * 0.53); }), [[s - 1.76, e + deep - 0.72, 2.11, 1.05, 0.34, 0, 1]], 0);
-      for (let k = 0, n = 3 + r() * 7; k < n; k++) { const x = s - 0.5 - r() * 9, l = e + 0.75 + r() * (deep - 1.2), h = 1.58 + r() * 0.22, c = Math.floor(r() * 8); man.push([x, l, 0.15, h * 0.51, h, c / 8, (c + 1) / 8]); dark.push([x, l, 0.165, 0.8, 0.8, 0, 1]); }
+      for (let k = 0, n = 1 + r() * 3; k < n; k++) { const x = s - 0.5 - r() * 9, l = e + 0.75 + r() * (deep - 1.2), h = 1.58 + r() * 0.22, c = Math.floor(r() * 8); man.push([x, l, 0.15, h * 0.51, h, c / 8, (c + 1) / 8]); dark.push([x, l, 0.165, 0.8, 0.8, 0, 1]); }
       cards(P.shadow, dark, null); cards(P.man, man, 0);
       flat(PAINT, s, s + 0.3, C.yellow, [[[-1.5, 0], [1.9, 0]]]); flat(PAINT, s - 14, s, C.white, [strip(() => -1.5, 0.15), strip(() => 1.75, 0.15)]); flat(PAINT, s - 14, s - 13.8, C.white, [[[-1.5, 0], [1.8, 0]]]);  // 정차 칸
     });
@@ -253,8 +253,30 @@ export default function makeBus(g) {
   }
   const body = (d, l) => [B.x + Math.sin(B.th) * d + Math.cos(B.th) * l, B.z - Math.cos(B.th) * d + Math.sin(B.th) * l];  // 뒷바퀴에서 앞으로 d, 오른쪽으로 l
   const latBus = s => { const t = clamp((s - (S.s - NOSE)) / NOSE, -0.3, 1); return B.r.lat + (B.front - B.r.lat) * t; };
+  // ── 승객. 사람 수와 만족도는 모두 어림이다. 씨앗이 같으면 같은 손님이 나온다 ──
+  const SEATS = 25, ROOM = 55, luck = k => rng(S.seed + k * 977), busy = i => /역/.test(g.st[i].name) ? 1.7 : 1;
+  const please = d => { S.mood = clamp(S.mood + d * (d < 0 ? 1 + Math.max(0, S.load - SEATS) / SEATS : 1), 0, 100); };  // 서 있는 손님이 많을수록 더 크게 떨어진다
+  function queue() {  // 다음 정류장에서 타고 내릴 손님
+    const i = S.i + 1, r = luck(i), end = i === g.st.length - 1;
+    if (!S.k) { S.load = S.rode = Math.round(S.i ? 8 + r() * 14 : 3 + r() * 6); S.mood = 100; }
+    S.off = end ? S.load : Math.round(S.load * (0.05 + r() * 0.2)); S.on = end ? 0 : Math.min(ROOM - S.load + S.off, Math.round((1 + r() * 6) * busy(i))); S.bell = false;
+    const e = g.geo.mid[i] ? 2.1 : rt(L), deep = g.geo.mid[i] ? 0.7 : 1.5; B.run = null;
+    B.queue = Array.from({ length: Math.min(S.on, 10) }, () => ({ s: L - 0.6 - r() * 7, lat: e + 0.75 + r() * deep, h: 1.58 + r() * 0.22, c: Math.floor(r() * 8), t: 0 }));
+  }
+  function alight(good, late) {  // 문이 열리면 내리고 탄다
+    please((good ? 2 : S.rough ? 0 : 1) - Math.min(10, Math.max(0, late) / 3)); S.load += S.on - S.off; S.rode += S.on; S.bell = false; B.queue = []; street.leave(Math.min(S.off, 4));
+  }
+  function runner() {  // 문을 닫으려는데 뛰어오는 손님. 기다린 시간은 다음 구간의 시간에서 빠진다. 중앙차로 정류장은 찻길을 건너야 해서 없다
+    const i = S.i + 1, r = luck(i + 500); if (r() > 0.45 || g.geo.mid[i] || S.load >= ROOM) return false;
+    B.run = { s: S.s + 14 + r() * 14, lat: edge(S.s) + 2.4, h: 1.6 + r() * 0.2, c: Math.floor(r() * 8), t: 0 }; S.phase = 'late'; return true;
+  }
+  const RUN = 3.2, due = () => (B.run.s - S.s + 1) / RUN;  // 뛰는 빠르기(m/s), 앞문에 닿을 때까지 남은 시간
+  function chase(dt) {
+    B.lost += dt; B.run.s -= RUN * dt; B.run.t += dt * 1.8; B.run.lat = edge(S.s) + 0.8 + 1.6 * smooth(1, 5, B.run.s - S.s); if (due() > 0) return;  // 화단 뒤로 뛰다가 문 앞에서 다가온다
+    B.run = null; S.load++; S.rode++; S.total += 5; please(3); flash('뛰어온 손님이 탔습니다 +5', 4000); g.depart();
+  }
   const once = (key, sec) => { if (B.clk < (B.cool[key] ?? -1)) return false; B.cool[key] = B.clk + sec; return true; };
-  const broke = (key, text, sec = 5, why) => { if (once(key, sec)) { api.last = key; api.why = why; S.viol++; S.broke++; flash(text); g.beep(220, 196); } };
+  const broke = (key, text, sec = 5, why) => { if (once(key, sec)) { api.last = key; api.why = why; S.viol++; S.broke++; please(-6); flash(text); g.beep(220, 196); } };
   const nextTurn = () => turns.find(t => t[1] > S.s - 4);
   const laneNo = (x, s) => clamp(Math.round((x - lf(s)) / W - 0.5), 0, nl(s) - 1);  // 옆 거리 x 가 몇째 차로인가. 왼쪽 끝이 0
   const room = () => Math.min(L - S.s, (nextTurn()?.[0] ?? 1e9) - S.s);  // 원래 차로로 돌아와 있어야 하는 곳까지
@@ -266,6 +288,7 @@ export default function makeBus(g) {
   };
   function step(dt) {
     B.clk += dt; moveCars(dt); street.step(dt);
+    if (S.phase === 'late') chase(dt);
     if (S.phase === 'doors' && (S.wait -= dt) <= 0) { g.next(); S.phase = 'run'; }
     if (S.phase !== 'run') return;
     const move = (v, to, up, down) => v + clamp(to - v, -dt / down, dt / up);
@@ -298,7 +321,8 @@ export default function makeBus(g) {
     aim = go ? clamp(Math.atan(BASE * k / (1 - k * B.r.lat)) + clamp(-0.09 * clamp(B.r.lat - B.side, -1.5, 1.5) - 0.85 * B.r.psi, -soft, soft), -LOCK, LOCK) : 0;
     B.steer += clamp(aim - B.steer, -dt * 0.9, dt * 0.9);
     B.th += S.v * Math.tan(B.steer) / BASE * dt; B.x += Math.sin(B.th) * S.v * dt; B.z -= Math.cos(B.th) * S.v * dt;
-    if (S.v * S.v * Math.abs(Math.tan(B.steer)) / BASE > SWAY) S.rough = true;
+    const sway = S.v * S.v * Math.abs(Math.tan(B.steer)) / BASE > SWAY; if (sway) S.rough = true;
+    if (sway || S.a < -2.8) { please(-10 * dt); if (once('sway', 6)) flash('손님들이 휘청였습니다'); }
     if (S.ev === 'soft' && inside(turns, S.s, 0) && S.v > 16.5 * KMH) S.fail = true;
 
     const rear = locate(B.x, B.z, sr + S.v * dt), nose = locate(...body(NOSE, 0), S.s + S.v * dt), was = S.s;
@@ -328,11 +352,12 @@ export default function makeBus(g) {
     if (wait && S.moved && B.red !== red) { B.red = red; S.ref += 9; }  // 빨간불에 서고 다시 출발하느라 잃는 시간. 신호마다 한 번
     B.wait = wait; if (S.moved && !wait) S.t += dt;  // 신호를 기다리는 동안은 시간을 세지 않는다
     if (!B.said && S.moved && L - S.s < Math.min(230, L * 0.6)) { B.said = true; say(notice()); flash(`이번 정류장은 ${g.st[S.i + 1].name}입니다`, 5000); }
+    if (!S.bell && S.off && S.moved && L - S.s < Math.min(170, L * 0.45)) { S.bell = true; g.beep(1319, 1047); }
     const off = locate(...body(NOSE - 1.6, HALF), S.s); B.gap = edge(off.s) - off.lat; const err = S.s - L;
-    if (err > 30) { S.stops++; S.log.push([g.st[S.i + 1].name, Infinity]); S.combo = 0; if (g.lastSeg()) g.finish(); else { g.next(); flash('정류장을 그냥 지나쳤습니다'); } }
+    if (err > 30) { S.stops++; S.log.push([g.st[S.i + 1].name, Infinity]); S.combo = 0; please(-15); if (g.lastSeg()) g.finish(); else { g.next(); flash('정류장을 그냥 지나쳤습니다'); } }
     else if (S.v < 0.02 && S.moved && Math.abs(err) < REACH && (!S.pro || B.gap < 3) && !hold.up) { S.v = S.a = 0; S.phase = 'open'; S.err = err; }
   }
-  const door = () => { if (S.phase === 'open') g.arrive(S.err); };
+  const door = () => { if (S.phase === 'open') g.arrive(S.err); else if (S.phase === 'late') { B.run = null; please(-6); flash('손님을 두고 떠납니다', 4000); g.depart(); } };
   const resume = () => { if (S.phase === 'open') { S.phase = 'run'; S.moved = true; } };  // 문을 열기 전에 다시 가속하면 자리를 고쳐 세울 수 있다
   // 정차 60점: 앞뒤 40(±1 m 만점, 5 m 에서 0), 연석과의 틈 20(50 cm 만점, 1.5 m 에서 0)
   const score = err => Math.round(40 * clamp(1 - (Math.abs(err) - 1) / 4, 0, 1) + 20 * clamp(1 - (B.gap - 0.5), 0, 1));
@@ -344,7 +369,7 @@ export default function makeBus(g) {
     for (let s = 1; s <= L; s++) { const w = Math.min(v[s], Math.sqrt(u * u + 2 * 0.95 * Math.min(1, 8 / Math.max(u, 0.1)))); t += 2 / Math.max(0.5, u + w); u = w; }
     return t + 5 * sigs.filter(q => q.s > 0 && q.s < L).length;
   }
-  const begin = () => { B.red = null; S.ref = Math.ceil(pace() * (S.ev === 'fast' ? 1.12 : 1.25) + 10); flash(S.ev ? EV[S.ev][1] : S.k ? '' : S.pro ? '누르는 쪽으로 움직이고 놓으면 차로에 맞춰 섭니다' : '핸들은 스스로 돕니다. 가속과 브레이크를 누르고 계세요', S.ev || !S.k ? 6000 : 0); };
+  const begin = () => { queue(); S.t = B.lost; B.lost = 0; B.red = null; S.ref = Math.ceil(pace() * (S.ev === 'fast' ? 1.12 : 1.25) + 10); flash(S.ev ? EV[S.ev][1] : S.k ? '' : S.pro ? '누르는 쪽으로 움직이고 놓으면 차로에 맞춰 섭니다' : '핸들은 스스로 돕니다. 가속과 브레이크를 누르고 계세요', S.ev || !S.k ? 6000 : 0); };
   const events = (i, seg) => [seg.dist >= 420 && 'slow', 'fast', 'rain', g.geo.turn.some(([a, b]) => a > g.geo.at[i] + 20 && b < g.geo.at[i + 1] - 10) && 'soft'];
   const notice = () => [`${g.line.id}/now-${S.i + 1}`, S.i + 2 < g.st.length ? `${g.line.id}/next-${S.i + 2}` : '3217/final'];
 
@@ -361,13 +386,13 @@ export default function makeBus(g) {
     text('speed', `${Math.round(S.v / KMH)}`); text('next', g.st[S.i + 1].name); text('way', `${g.line.name} ${S.k + 1}/${S.plan.length}`);
     text('lim', `제한 ${Math.round(lim)} km/h`); $('lim').classList.toggle('late', S.v / KMH > lim + 3);
     text('dist', left >= 0 ? `${left < 50 ? left.toFixed(1) : Math.round(left)} m` : `+${(-left).toFixed(1)} m`); text('time', (rem < 0 ? '지연 ' : '') + g.clock(rem)); $('time').classList.toggle('late', rem < 0);
-    text('score', `${S.total}점${S.combo > 1 ? ` · 정위치 ${S.combo}연속` : ''}`); $('ev').hidden = !S.ev || S.phase !== 'run'; if (S.ev) text('ev', evText());
+    text('score', `${S.total}점${S.combo > 1 ? ` · 정위치 ${S.combo}연속` : ''} · 승객 ${S.load}명 · 만족도 ${Math.round(S.mood)}%`); $('ev').hidden = !S.ev || S.phase !== 'run'; if (S.ev) text('ev', evText());
     const near = q && q.s - S.s < 250, k = near ? light(q)[0] : 2; text('pSig', near ? `${['빨간불', '노란불', '초록불'][k]} ${Math.max(0, Math.round(q.s - S.s))} m` : '신호 없음'); $('pSig').style.setProperty('--c', near ? LAMP[k] : '#3a4048');
-    const shut = S.phase !== 'dwell' && S.phase !== 'doors'; text('pDoor', shut ? '문 닫힘' : '문 열림'); $('pDoor').style.setProperty('--c', shut ? '#2ee66b' : '#ffb020');
+    const late = S.phase === 'late', shut = S.phase !== 'dwell' && S.phase !== 'doors' && !late; text('pDoor', !shut ? '문 열림' : S.bell ? '하차벨' : '문 닫힘'); $('pDoor').style.setProperty('--c', !shut ? '#ffb020' : S.bell ? '#ff5a4d' : '#2ee66b');
     text('pBrk', B.gap < 3 && B.gap > -1 ? `연석 ${Math.max(0, B.gap).toFixed(1)} m` : '연석 멀리');
-    $('doors').hidden = S.phase !== 'open'; $('hw').setAttribute('transform', `rotate(${(B.steer / LOCK * 420).toFixed(1)})`);
+    $('doors').hidden = S.phase !== 'open' && !late; $('doors').classList.toggle('run', late); text('dR', late ? '기다리지 않고 출발' : '문 열기'); $('hw').setAttribute('transform', `rotate(${(B.steer / LOCK * 420).toFixed(1)})`);
     const t = nextTurn(), d = t && t[0] - S.s, short = S.phase === 'run' && S.v < 0.02 && S.moved && left < 40;
-    const msg = S.phase === 'doors' ? '문이 닫히는 중입니다' : S.phase === 'open' ? now < g.flashUntil ? g.flashText : Math.abs(S.err) > 1 || B.gap > 0.6 ? '문을 열거나 다시 움직여 자리를 맞추세요' : '문을 여세요'
+    const msg = late ? `손님이 뛰어옵니다. 기다리면 ${Math.max(1, Math.ceil(due()))}초 뒤에 탑니다` : S.phase === 'doors' ? now < g.flashUntil ? g.flashText : '문이 닫히는 중입니다' : S.phase === 'open' ? now < g.flashUntil ? g.flashText : Math.abs(S.err) > 1 || B.gap > 0.6 ? '문을 열거나 다시 움직여 자리를 맞추세요' : '문을 여세요'
       : B.hush > 0 ? S.pro ? '옆에 차가 있습니다' : '옆 차가 지나가면 차로를 옮깁니다' : B.wait ? '신호를 기다립니다. 이 시간은 재지 않습니다' : short && left >= REACH ? `정류장까지 ${left.toFixed(1)} m 남았습니다` : short && S.pro && B.gap >= 3 ? '차로가 멀어 문을 못 엽니다. 다음 정류장으로 가세요' : left <= -REACH && S.phase === 'run' ? '정류장을 지나쳤습니다. 계속 가세요'
       : S.pro && t && d < 9 ? `${t[2] ? '왼쪽' : '오른쪽'}을 누르고 있으면 돕니다` : now < g.flashUntil && g.flashText ? g.flashText : S.phase === 'run' && !S.moved && !hold.up ? '가속(↑)을 누르고 있으면 출발합니다' : k === 0 && near && S.v * S.v / 2 / 1.4 > q.s - S.s - 14 && S.v > 1 ? '빨간불입니다. 정지선 앞에 세우세요'
       : S.pro && Math.abs(B.side) > 1.7 && S.v > 1 && !B.dir ? `안내선이 ${B.side < 0 ? '오른쪽' : '왼쪽'} 차로에 있습니다`
@@ -384,8 +409,8 @@ export default function makeBus(g) {
     set(sn.bed.g, duck * (0.012 + 0.16 * k)); set(sn.bed.f, 180 + 900 * k); set(sn.rate, 0.55 + 0.3 * k);
     set(sn.motor.g, duck * 0.03 * Math.min(1, Math.abs(S.a) / 1.2 + 0.15) * Math.min(1, S.v / 1.5)); set(sn.pitch, 70 + 46 * S.v); set(sn.by.g, duck * 0.09 * Math.exp(-d / 9)); set(sn.byRate, 0.8);
   }
-  const hide = () => { street.hide(); autos.visible = cab.visible = false; Object.keys(hold).forEach(k => { hold[k] = false; }); B.drag = 0; };
-  const reset = () => { Object.assign(B, { r: { ds: NOSE, lat: 0.45, psi: 0 }, front: 0.45, side: 0.45, dir: 0, held: 0, push: false, goal: 0.45, hush: 0, blink: 0, steer: 0, gas: 0, brk: 0, clk: 0, over: 0, wait: false, cars: [], cool: {} }); };
+  const hide = () => { B.queue = []; B.run = null; street.hide(); autos.visible = cab.visible = false; Object.keys(hold).forEach(k => { hold[k] = false; }); B.drag = 0; };
+  const reset = () => { Object.assign(B, { r: { ds: NOSE, lat: 0.45, psi: 0 }, front: 0.45, side: 0.45, dir: 0, held: 0, push: false, goal: 0.45, hush: 0, blink: 0, steer: 0, gas: 0, brk: 0, clk: 0, over: 0, wait: false, cars: [], cool: {}, queue: [], run: null, lost: 0 }); };
   const shift = d => { for (const c of B.cars) if (c.free) { c.on = false; c.free = null; } else c.s -= d; };
   const press = (key, on) => {  // 가속·브레이크·핸들. 쉬운 운전의 좌우는 차로 바꾸기
     if (on && !hold[key] && !S.pro && (key === 'left' || key === 'right') && S.phase === 'run') {
@@ -395,6 +420,6 @@ export default function makeBus(g) {
     }
     hold[key] = on; if (on && key === 'up') resume();
   };
-  const api = { B, EV, hold, build, step, draw, hud, drive, begin, events, notice, door, score, good, hide, reset, shift, press, light, get sigs() { return sigs; }, get turns() { return turns; }, get xs() { return xs; }, limAt, edge, rt, lf, outer, locate, body, central, pace };
+  const api = { B, EV, hold, build, step, draw, hud, drive, begin, events, notice, door, score, good, alight, runner, hide, reset, shift, press, light, get sigs() { return sigs; }, get turns() { return turns; }, get xs() { return xs; }, limAt, edge, rt, lf, outer, locate, body, central, pace };
   return api;
 }

@@ -62,7 +62,7 @@
   #steer { display: none; } body.bus #steer { display: flex; align-items: center; justify-content: center; gap: 14px; }
   body.bus #notches, body.bus #gauge, body.bus #nlim, body.bus #bHorn, body.bus #dL, body.bus .keys.rail, body:not(.bus) .keys.road, body.bus .mid p span:not(#score) { display: none; }
   body.bus #hint { top: calc(112px + env(safe-area-inset-top)); }  /* 신호등을 가리지 않게 위로 */
-  body.bus #lamps, body.bus #doors { display: flex; gap: 6px; } body.bus .rule { display: block; } body.bus .mid p { justify-content: center; margin-top: 4px; }
+  body.bus #lamps, body.bus #doors { display: flex; gap: 6px; } body.bus .rule { display: block; } body:not(.bus) .fare { display: none; } body.bus .mid p { justify-content: center; margin-top: 4px; }
   body.bus #doors { position: absolute; left: 16px; right: 16px; top: -78px; justify-content: center; } body.bus .spd { text-align: left; width: auto; min-width: 84px; } body.bus .spd b { font-size: 48px; }
   #steer button { width: 58px; height: 58px; font-size: 11px; font-weight: 700; } #steer button.on { border-color: var(--amber); color: #ffd98a; animation: blink .4s infinite alternate; } @keyframes blink { to { background: #5a430f; } }
   #steer button span { display: block; font-size: 18px; line-height: 1.1; }
@@ -136,7 +136,7 @@
     #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
     #end .box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } #end .box > * { grid-column: 1; } #end .badge { justify-self: start; } #end .box > dl { grid-column: 2; grid-row: 1 / 6; margin-top: 0; align-self: center; }
     body.bus .dash { background: none; border: 0; box-shadow: none; pointer-events: none; } body.bus .dash button, body.bus #wheel { pointer-events: auto; } body.bus .dash button { background: #1b1f24d9; } body.bus .spd { text-shadow: 0 1px 4px #000; } body.bus .spd span, body.bus .spd small, body.bus .mid p { color: #fff; }
-    body.bus #lamps { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 330px; } body.bus #hint { top: calc(52px + env(safe-area-inset-top)); padding: 7px 14px; font-size: 14px; max-width: 330px; } body.bus #next { max-width: calc(50vw - 193px); font-size: 19px; line-height: 1.2; } body.bus #doors { top: -70px; }
+    body.bus #lamps { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 330px; } body.bus #hint { top: calc(52px + env(safe-area-inset-top)); padding: 7px 14px; font-size: 14px; max-width: 330px; } body.bus #next { max-width: calc(50vw - 193px); font-size: 19px; line-height: 1.2; } body.bus #doors { top: -70px; } body.bus #doors.run { left: calc(16px + env(safe-area-inset-left)); justify-content: flex-start; }
     #menu .sub { margin-top: 0; padding: 8px; } #menu .credit { margin-top: 0; } .credit br { display: none; }
   }
   @media (max-width: 560px) {
@@ -214,7 +214,8 @@
     <dl>
       <dt>정차 오차</dt><dd id="cErr" class="num">-</dd>
       <dt>운행 시간</dt><dd id="cTime" class="num">-</dd>
-      <dt>승차감</dt><dd id="cRide">-</dd>
+      <dt data-bus="승객 만족도">승차감</dt><dd id="cRide" class="num">-</dd>
+      <dt class="fare">손님</dt><dd id="cFare" class="fare num">-</dd>
       <dt class="pro rule">운전 규칙</dt><dd id="cPro" class="pro rule">-</dd>
       <dt id="cEvN" hidden></dt><dd id="cEv" hidden></dd>
     </dl>
@@ -233,6 +234,8 @@
       <dt>최대 연속</dt><dd id="eCombo" class="num">-</dd>
       <dt>임무 성공</dt><dd id="eWon" class="num">-</dd>
       <dt class="pro rule">규칙 위반</dt><dd id="ePro" class="pro num rule">-</dd>
+      <dt class="fare">모신 손님</dt><dd id="eFare" class="fare num">-</dd>
+      <dt class="fare">승객 만족도</dt><dd id="eMood" class="fare num">-</dd>
       <dt id="eDareN" hidden>친구 기록</dt><dd id="eDare" class="num" hidden></dd>
       <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
     </dl>
