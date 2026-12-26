@@ -36,7 +36,7 @@
   .top small { display: block; font-size: 11px; color: #e3e7eb; margin-top: 8px; }
   .top small, .top b { text-shadow: 0 1px 3px #000a; }
   .top b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
-  .top .r { text-align: right; }
+  .top .r { text-align: right; flex: none; }
   .late { color: var(--red); }
 
   #hint { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px;
@@ -97,8 +97,8 @@
   .box > p { word-break: keep-all; font-size: 14px; color: var(--dim); margin-top: 6px; }
   .box label { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 6px; }
   .lines { display: flex; gap: 8px; margin-top: 18px; }
-  #lines { display: grid; grid-template-columns: 1fr 1fr; }
-  .lines button { flex: 1; padding: 11px 4px; white-space: nowrap; font-size: 15px; font-weight: 800; }
+  #lines { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .lines button { flex: 1; padding: 11px 2px; white-space: nowrap; font-size: clamp(12px, 3.9vw, 15px); font-weight: 800; }
   #mode { margin-top: 8px; } #how { word-break: keep-all; }
   .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
   #best { font-size: 13px; margin-top: 10px; }
@@ -131,12 +131,12 @@
     #menu .box > * { grid-column: 1 / -1; } #menu h1 { font-size: 22px; margin-top: 0; align-self: center; } #about { display: none; }
     #menu .box > label { grid-column: 1; grid-row: 4; } #menu .box > select { grid-column: 1; grid-row: 5; }
     #menu .box > label[for=len], #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
-    #menu .box > h1 { grid-column: 1; grid-row: 1; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; grid-template-columns: repeat(4, 1fr); margin-top: 10px; } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 11px 2px; } #how { display: none; }
+    #menu .box > h1 { grid-column: 1; grid-row: 1; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; margin-top: 10px; } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 11px 2px; } #how { display: none; }
     #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 12px; } #dare { margin-top: 10px; padding: 8px 12px; } #dare:not([hidden]) + #best { display: none; }
     #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
     #end .box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } #end .box > * { grid-column: 1; } #end .badge { justify-self: start; } #end .box > dl { grid-column: 2; grid-row: 1 / 6; margin-top: 0; align-self: center; }
     body.bus .dash { background: none; border: 0; box-shadow: none; pointer-events: none; } body.bus .dash button, body.bus #wheel { pointer-events: auto; } body.bus .dash button { background: #1b1f24d9; } body.bus .spd { text-shadow: 0 1px 4px #000; } body.bus .spd span, body.bus .spd small, body.bus .mid p { color: #fff; }
-    body.bus #lamps { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 330px; } body.bus #hint { top: calc(52px + env(safe-area-inset-top)); padding: 7px 14px; font-size: 14px; } body.bus #doors { top: -70px; }
+    body.bus #lamps { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 330px; } body.bus #hint { top: calc(52px + env(safe-area-inset-top)); padding: 7px 14px; font-size: 14px; max-width: 330px; } body.bus #next { max-width: calc(50vw - 193px); font-size: 19px; line-height: 1.2; } body.bus #doors { top: -70px; }
     #menu .sub { margin-top: 0; padding: 8px; } #menu .credit { margin-top: 0; } .credit br { display: none; }
   }
   @media (max-width: 560px) {

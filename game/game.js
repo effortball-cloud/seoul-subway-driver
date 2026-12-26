@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LINES } from './data.js';
-import { BUS } from './data_bus.js';
+import { BUSES } from './data_bus.js';
 import makeBus from './bus.js';
-LINES.push(BUS);
+LINES.push(...BUSES);
 
 const KMH = 1 / 3.6;
 // 서울 2·4호선 전동차 공칭 제원: 가속 3.0, 상용 제동 3.5, 비상 제동 4.5 km/h/s, 최고 운행 80 km/h. 경의중앙선도 같은 값으로 달린다(어림)

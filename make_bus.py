@@ -1,5 +1,5 @@
 # 버스 노선 하나의 달리는 길·차로·신호등·정류장·둘레 풍경을 OpenStreetMap 한국 원본에서 뽑아 game/geo/<노선>.json 으로 만든다.
-# 실행: python make_bus.py [그림.png]   (make_geo.py 와 같은 것이 필요. 내려받는 것은 없다. 그림을 적으면 모퉁이 점검 그림을 그린다)
+# 실행: python make_bus.py <노선번호> [그림.png]   (make_geo.py 와 같은 것이 필요. 내려받는 것은 없다. 그림을 적으면 모퉁이 점검 그림을 그린다)
 # 자료: © OpenStreetMap contributors, ODbL
 import heapq, json, math, re, sys
 import cv2
@@ -8,25 +8,46 @@ from scipy.ndimage import gaussian_filter1d, median_filter
 from scipy.spatial import cKDTree
 import make_geo as G
 
-NO, RID = 3217, 14767429       # 3217번 건대입구역 → 복정역환승센터
+NO = int(sys.argv[1])
+# 노선: (지도의 노선 번호, 방면, 색, 읽을 네모, 정류장). 정류장을 적지 않으면 지도의 노선에 적힌 것을 쓴다
+# 정류장 차례와 이름은 서울시 버스 정보(2026-12-27)에서 옮겼고 자리는 지도의 정류장 점(뒤의 번호)이다. (중)은 중앙차로 정류장, 번호 앞의 -는 지도에 길 건너편 점만 있어 맞은편에 세운 곳
+ROUTES = {
+    3217: (14767429, "복정역 방면", "#5bb025", (37.44, 37.57, 127.02, 127.18), None),
+    # 종로중부새마을금고는 유턴해야 들를 수 있어 뺐다. 차고지 안의 기점도 뺐다
+    144: (2894583, "교대역 방면", "#3d5bab", (37.47, 37.68, 126.98, 127.06), """우이동도선사입구.북한산우이역|357827689 우이동성원아파트|357864743 강북씨앤지|357871445 서라벌중학교.우이동대우아파트|357825582 덕성여대.솔밭근린공원|357862784
+        4.19민주묘지역|357824155 인수동장미원|357825588 가오리역|357821651 우이초교정문입구|357867688 수유보건지소|12302341965 빨래골입구.수유1동주민센터|357821661 롯데마트삼양점.래미안1차아파트|357839495 삼양초등학교|357871509 삼양사거리역|357825637
+        삼양동사거리|357825636 성암국제무역고.성암여중|357825607 삼양입구사거리|357864844 미아사거리역(중)|357828647 성가복지병원|357825609 종암경찰서|357824036 종암동주민센터|357826607 숭례초교|14200466472 고대앞|357825620 우신향병원|357949503
+        안암오거리|357821090 대광초교|357821089 신설동역오거리|13459716598 동묘앞.서울혜화경찰서(중)|12234274266 동대문역.흥인지문(중)|12234274246 동대문역사문화공원|5516872730 동대문역사문화공원역8번출구|357825542 장충동.동국대입구|357825497
+        장충체육관앞|357835183 약수역10번출구|12766791601 약수역8번출구.신당사회복지관|357839431 송도병원건너|357914728 다산동.버티고개역1번출구|357825403 장충단로입구|357843104 서울시기술교육원중부.블루스퀘어|357839327 순천향대학병원.한남오거리|9796331105
+        신사역.푸른저축은행(중)|4867334986 논현역(중)|357840336 지하철2호선강남역(중)|357966956 수협서초지점|357826011 서초청소년도서관|9320549484 서초동신동아아파트|357825574 창신교회앞.서리풀노리학교|357836950 서울교대정문앞|357825570 교대역13번출구|9316523343 교대역2번출구|357854831"""),
+    2211: (None, "회기역 방면", "#5bb025", (37.53, 37.62, 127.03, 127.12), """중곡초등학교|357881525 면곡시장|-357875179 국민은행장안동지점|357875453 장안동삼성쉐르빌아파트|357875451 현대벤처빌.현대썬앤빌|357875480 우리은행장안지점앞|357875482 장한평역2번출구|357875483
+        청년회의소앞|357875485 하나은행장안동지점|357864187 동아·위더스빌아파트|357864178 동답한신·동아아파트|357825787 동답초등학교|357825785 동대문구·성동구선거관리위원회|357875938 장안동삼성쉐르빌아파트앞|-357876231 새서울병원|9589492050
+        NH농협장안평지점|357875880 장안동근린공원|357875882 장안2동주민센터|8721382302 장안동현대아파트앞|8721382306 휘경여중고.휘경주공아파트|357875347 서울준법지원센터.동성빌라|8721382308 동일스위트리버앞.휘봉고교|8721382288
+        휘경2동주민센터|8721382299 휘경미소지움아파트|8721382287 삼육서울병원|8721382312 회기역종점|357875323"""),
+}
+RID, WAY, COLOR, AREA, LIST = ROUTES[NO]
 W, GUT, WALK = 3.2, 0.5, 4.0   # 차로 폭, 바깥 차로와 연석 사이, 보도 폭(m). 어림
 STEP = 2                       # 길 점 간격(m)
 RIGHT, LEFT = 13, 17           # 모퉁이를 도는 반지름(m). 어림
 DRIVE = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street")
 WIDTH = {"motorway": 22, "trunk": 24, "primary": 22, "secondary": 16, "tertiary": 11, "residential": 6, "unclassified": 6, "living_street": 6}
 
-G.load((37.44, 37.57, 127.02, 127.18)); db = G.db
-tags, refs, ty = db.execute(f"SELECT tags, refs, ref_types FROM rels WHERE id={RID}").fetchone()
+G.load(AREA); db = G.db
+_, refs, ty = db.execute(f"SELECT tags, refs, ref_types FROM rels WHERE id={RID}").fetchone() if RID else ({}, [], [])
 ways = {w[0]: w[1:] for w in db.execute("SELECT id, tags, refs FROM ways WHERE map_extract(tags,'highway')[1] IS NOT NULL").fetchall()}
 kind = lambda t: t["highway"].replace("_link", "")
+stops = []
+for r, nm in [(int(x.rsplit("|", 1)[1]), x.rsplit("|", 1)[0]) for x in LIST.split()] if LIST else [(r, None) for r, t in zip(refs, ty) if t == "node"]:
+    x = db.execute(f"SELECT tags, lon, lat FROM nodes WHERE id={abs(r)}").fetchone()
+    stops.append((nm or x[0]["name"], np.array([(x[1] - G.LON0) * 111320 * math.cos(math.radians(G.LAT0)), (x[2] - G.LAT0) * 110950]), r < 0))
 
 # ── 1. 노선에 적힌 길들을 일방통행을 지키며 가장 짧게 잇는다(원본은 순서가 섞이고 끊긴 곳이 있다) ──
 mine = [r for r, t in zip(refs, ty) if t == "way" and r in ways]
-edge, first, last = {}, ways[mine[0]][1][0], ways[mine[-1]][1][-1]
+edge = {}
 for i, (t, r) in ways.items():  # 노선에 빠진 토막은 다른 찻길로 메운다. 노선에 적힌 길을 먼저 쓰게 다른 길은 5배로 센다
     if i not in mine and kind(t) not in DRIVE[1:6]: continue
     p = G.xy(r)
-    for a, b, d in zip(r, r[1:], np.hypot(*np.diff(p, axis=0).T) * (1 if i in mine else 5)):
+    for a, b, d in zip(r, r[1:], np.hypot(*np.diff(p, axis=0).T) * (1 if i in mine else 5 if mine else 3 if kind(t) == "residential" else 1)):
         edge.setdefault(a, []).append((b, d, i))
         if t.get("oneway") != "yes": edge.setdefault(b, []).append((a, d, i))
 def go(a, z):  # a 에서 z 까지 가장 짧은 길
@@ -42,10 +63,25 @@ def go(a, z):  # a 에서 z 까지 가장 짧은 길
     return out[::-1]
 tip = lambda i: {ways[i][1][0], ways[i][1][-1]}
 link = [bool(tip(a) & tip(b)) for a, b in zip(mine, mine[1:])]  # 원본 순서에서 이어지는 토막만 거쳐 갈 곳으로 쓴다
-via = [ways[i][1][len(ways[i][1]) // 2] for k, i in enumerate(mine) if all(link[max(0, k - 3):k + 3]) and len(ways[i][1]) > 2]
-legs = [e for a, z in zip([first, *via], [*via, last]) if a != z for e in go(a, z)]
+if LIST:  # 차례대로 정류장 옆 찻길 토막을 지나게 한다. 길가 정류장은 가는 방향의 오른쪽에, 중앙 정류장은 일반 차로의 왼쪽에 있다
+    cut = [(a, b, i, p, q) for a, es in edge.items() for b, _, i in es for z in [G.xy([a, b])] if len(z) == 2 for p, q in [z]]; A_, B_ = (np.array([c[k] for c in cut]) for k in (3, 4)); D_ = B_ - A_
+    way1 = np.array([ways[c[2]][0].get("oneway") == "yes" for c in cut]); far = np.array([25 * (bool(mine) and c[2] not in mine) + 20 * (kind(ways[c[2]][0]) == "residential") for c in cut])
+    def beside(nm, p, flip):
+        f = np.clip(((p - A_) * D_).sum(1) / np.maximum((D_ ** 2).sum(1), 1e-9), 0, 1); r = p - A_ - D_ * f[:, None]; right = r[:, 0] * D_[:, 1] - r[:, 1] * D_[:, 0] > 0
+        k = int(np.argmin(np.hypot(*r.T) + far * ("(중)" not in nm) + np.where(~right & way1 if "(중)" in nm else right != flip, 0, 1e3))); return cut[k][:3]
+    gate = [beside(*x) for x in stops]; legs = [(gate[0][0], gate[0][2])]
+    for u, w in zip(gate, gate[1:]):
+        if u != w: legs += [*go(u[1], w[0]), (w[0], w[2])]
+    last = gate[-1][1]
+    for (nm, p, _), g_, h_ in zip(stops, gate, [None, *gate]):  # 자리를 잘못 잡으면 여기서 돌아가는 길이 길게 나온다
+        w = h_ and go(h_[1], g_[0]); z = w and G.xy([a for a, _ in w] + [g_[0]]); print("  ", nm, ways[g_[2]][0].get("name"), "돌아온 길" if w is None else f"{np.hypot(*np.diff(z, axis=0).T).sum() if len(w) else 0:.0f} m, 곧장 {np.hypot(*(p - was)):.0f} m"); was = p
+else:  # 노선에 적힌 토막의 가운데를 지나게 한다
+    first, last = ways[mine[0]][1][0], ways[mine[-1]][1][-1]; via = [ways[i][1][len(ways[i][1]) // 2] for k, i in enumerate(mine) if all(link[max(0, k - 3):k + 3]) and len(ways[i][1]) > 2]
+    legs = [e for a, z in zip([first, *via], [*via, last]) if a != z for e in go(a, z)]
 chain, own = [a for a, _ in legs] + [last], [i for _, i in legs]
-raw = G.xy(chain); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(raw, axis=0).T))]
+raw = G.xy(chain)
+if LIST: raw = np.vstack([raw, raw[-1] + 26 * (raw[-1] - raw[-2]) / np.hypot(*(raw[-1] - raw[-2]))]); own.append(own[-1])  # 모퉁이를 돌자마자 끝나는 2211번 종점에서 버스가 바로 설 자리
+cum = np.r_[0, np.cumsum(np.hypot(*np.diff(raw, axis=0).T))]
 print("길", round(cum[-1]), "m, 쓴 길 조각", len(set(own)), "/", len(mine), "메운 길", [ways[i][0].get("name") for i in dict.fromkeys(own) if i not in mine])
 
 # ── 2. 1 m 마다의 길 모양과 차로 자료 ──
@@ -53,6 +89,7 @@ q = np.arange(0, cum[-1], 1.0); w0 = np.stack([np.interp(q, cum, raw[:, c]) for 
 seg = np.clip(np.searchsorted(cum, q, side="right") - 1, 0, len(own) - 1); T = [ways[own[k]][0] for k in seg]
 def lanes(t):  # 우리 쪽 차로 수
     one = t.get("oneway") == "yes"; v = G.num(t.get("lanes:forward")) or (G.num(t.get("lanes")) or 0) / (1 if one else 2)
+    if one and v > 6 and NO != 3217: v /= 2  # 일방통행 토막에 양쪽 차로를 더해 적은 곳(강남대로 8)
     if v >= 1: return min(6, max(2, int(v)))
     return 2 if "_link" in t["highway"] or not one else {"primary": 4, "secondary": 3}.get(kind(t), 2)  # shortcut: 차로 수가 없는 길은 등급으로 어림한다
 def speed(t):  # 적혀 있지 않으면 서울 시내 기본 제한
@@ -92,19 +129,20 @@ if one.any():
             c = cnt[win]; m = int(np.median(c[c > 0])); opp[k:k + 10] = np.where(one[k:k + 10], m, opp[k:k + 10]); med[k:k + 10] = np.clip(np.median(f) - (n[k] + m) * W / 2, 0.6, 14)
 
 # ── 4. 버스가 달리는 선: 보통은 맨 오른쪽 차로, 중앙버스차로와 좌회전 앞에서는 맨 왼쪽 차로 ──
-stops = []
-for r, t in zip(refs, ty):
-    if t == "node":
-        x = db.execute(f"SELECT tags, lon, lat FROM nodes WHERE id={r}").fetchone()
-        stops.append((x[0]["name"], np.array([(x[1] - G.LON0) * 111320 * math.cos(math.radians(G.LAT0)), (x[2] - G.LAT0) * 110950])))
-wt = cKDTree(w0); halt = [int(wt.query(p)[1]) for _, p in stops]; mid = [k for k, (nm, _) in zip(halt, stops) if "(중)" in nm]
-central = np.zeros(len(q), bool); central[min(mid) - 220:max(mid) + 30] = True  # 중앙 정류장이 이어지는 송파대로
+wt = cKDTree(w0); halt = [int(wt.query(p)[1]) for _, p, _ in stops]
+assert (np.diff(halt) > 0).all(), [(stops[k][0], stops[k + 1][0]) for k in np.flatnonzero(np.diff(halt) <= 0)]
+runs_, central = [], np.zeros(len(q), bool)  # 중앙 정류장이 이어지는 구간들(송파대로, 도봉로, 종로, 강남대로)의 [첫 정류장, 끝 정류장]
+for j, (nm, *_) in enumerate(stops):
+    if "(중)" in nm: runs_ = runs_[:-1] + [[runs_[-1][0], halt[j]]] if j and "(중)" in stops[j - 1][0] else runs_ + [[halt[j]] * 2]
+for a, b in runs_: central[a - 220:b + 30] = True
+if LIST: n = np.where(central & ~bus, np.minimum(6, n + 1), n)  # 버스차로를 따로 그린 곳은 한 차로를 더한다
 pick = np.where(central, 0, n - 1).astype(float)
 ends = [0, *corner, len(q)]
 for c in corner:
     if turn[c] < 0: a = max([c - 110] + [x + 25 for x in corner if x < c] + [y + 24 for y in halt if y < c]); pick[a:c] = 0  # 정류장을 떠난 뒤에 옮긴다
 for c in corner:  # 중앙차로에서 나온 뒤 정류장 없이 좌회전하면 왼쪽 차로로 그대로 간다
-    if turn[c] < 0 and max(mid) < c and not any(max(mid) < y < c for y in halt): pick[max(mid):c] = 0
+    b = max((b for _, b in runs_ if b < c), default=None)
+    if turn[c] < 0 and b and not any(b < y < c for y in halt): pick[b:c] = 0
 line, info = [], []
 for a, b in zip(ends, ends[1:]):
     i, j = a + (18 if a else 0), b - (18 if b < len(q) else 0)
@@ -141,7 +179,7 @@ for z in (lf, rt): z[:] = gaussian_filter1d(z, 12, mode="nearest")
 outer = np.where(mm > 0, lf - md - mm * W, lf) - GUT  # 왼쪽 끝 연석
 
 # ── 5. 정류장: 지도의 정류장 자리를 달리는 선에 내린다 ──
-stop = [float(g[ptree.query(p)[1]]) for _, p in stops]
+stop = [float(g[ptree.query(p)[1]]) for _, p, _ in stops]
 print("정류장 사이", np.diff(stop).round().astype(int).tolist()); assert (np.diff(stop) > 60).all()
 
 # ── 6. 만나는 길, 교차로, 신호 ──
@@ -162,11 +200,14 @@ for i, (t, r) in ways.items():
     z = dense(p, 1.5); d, k, lat = locate(z)
     if ((lat > outer[k] - 1) & (lat < rt[k] + 1) & (np.abs(lat) < d + 0.5) & (d < 60)).any() and (lay_ := int(G.num(t.get("layer")) or 0)) == 0 and t.get("bridge", "no") == "no":
         a = np.gradient(z, axis=0); cross.append((z, np.full(len(z), (WIDTH[kind(t)] * (0.6 if t.get("oneway") == "yes" else 1)) / 2), np.full(len(z), kind(t) in DRIVE[:5] and "_link" not in t["highway"]), np.arctan2(a[:, 0], a[:, 1])))
+twice = [int(k) for k in range(0, len(g), 20) if any(abs(j - k) > 600 for j in ptree.query_ball_point(P[k], 90))]  # 같은 사거리를 두 번 지나는 곳(2211번 장안사거리)의 우리 길
+cs = np.concatenate([np.full(len(c[0]), -1e9) for c in cross] + [np.array(twice) / 2.0])  # 그 점이 우리 길이면 달린 거리
+cross.append((np.array([at(k, lf[k]) for k in twice]).reshape(-1, 2), np.full(len(twice), 10.0), np.ones(len(twice), bool), H[twice]))
 cz, cw, cb, ch = (np.concatenate([c[j] for c in cross]) for j in range(4)); ct = cKDTree(cz)
 def hit(p, extra, big=False):  # 그 점이 만나는 길 위인가
     out = np.zeros(len(p), bool)
     for k, js in enumerate(ct.query_ball_point(p, 16)):
-        js = [j for j in js if (cb[j] or not big) and (not big or abs(math.sin(ch[j] - H[k * 2])) > 0.6)]
+        js = [j for j in js if abs(cs[j] - k) > 300 and (cb[j] or not big) and (not big or abs(math.sin(ch[j] - H[k * 2])) > 0.6)]
         out[k] = any(np.hypot(*(cz[j] - p[k])) < cw[j] + extra for j in js)
     return out
 K = np.arange(0, len(g), 2)  # 1 m 칸
@@ -186,15 +227,16 @@ light, used = [], set()   # [정지선, 교차로 시작, 끝, 0 직진·1 좌�
 for a, b in X:
     near_ = [x for x in lamp if a - 45 < x < b + 18]; used |= set(near_)
     way = next((l for u, w, l in arcs if u < b and w > a), None)
-    if way is False or not near_: continue  # 우회전은 신호 없이 돈다
+    if way is False: continue  # 우회전은 신호 없이 돈다
+    if not near_ and (not LIST or light and a - light[-1][2] < 150 or any(0 < x - b < 150 for x in lamp)): continue  # 새 노선은 지도에 신호등이 빠진 큰 교차로에도 세운다(어림)
     light.append([a - 7, a, b, int(way is True)])
 for x in lamp:
     if x not in used and all(abs(x - y[0]) > 45 and not (y[1] - 40 < x < y[2] + 40) for y in light): light.append([int(x) - 5, int(x), int(x) + 4, 0]); used.add(x)  # 횡단보도 신호
 light = sorted(z for z in light if z[0] > 20); light = [z for k, z in enumerate(light) if k == 0 or z[0] - light[k - 1][2] > 12]
 for k in range(len(stop)):  # 정류장이 교차로나 정지선에 걸리면 가까운 빈 자리로 민다
-    bad = lambda y: any(u - 6 < y < w + 13 for u, w in X) or any(z[0] - 4 < y < z[2] + 13 for z in light)
+    bad = lambda y: any(u - 6 < y < w + 13 for u, w in X) or any(z[0] - 4 < y < z[2] + 13 for z in light) or LIST and (y > g[-1] - 4 or any(u - 2 < y < w + 32 for u, w, _ in arcs) or "(중)" not in stops[k][0] and rt[int(y * 2) - 24:int(y * 2) + 4].max() > 2.2)  # 모퉁이를 막 돈 자리, 찻길이 넓어지기 시작하는 자리도 피한다
     if bad(stop[k]): was = stop[k]; stop[k] = min((y for y in np.arange(was - 60, was + 61) if not bad(y)), key=lambda y: abs(y - was)); print("  옮긴 정류장", stops[k][0], round(stop[k] - was), "m")
-stop = [round(x) for x in stop]; print("정류장 옆 연석까지", [round(float(rt[min(x * 2, len(rt) - 1)]), 1) for x, (nm, _) in zip(stop, stops) if "(중)" not in nm])
+stop = [round(x) for x in stop]; print("정류장 옆 연석까지", [round(float(rt[min(x * 2, len(rt) - 1)]), 1) for x, (nm, *_) in zip(stop, stops) if "(중)" not in nm])
 print("교차로", len(X), "신호", len(light), "좌회전 신호", sum(z[3] for z in light), "오른쪽 트임", len(openR), "제한속도", sorted(set(A[:, 4].astype(int))), "차로", np.unique(nn.astype(int), return_counts=True))
 
 # ── 7. 둘레 풍경 ──
@@ -202,22 +244,25 @@ rtree = cKDTree(np.vstack([P[::4]]))
 def hits(z):
     d, k, lat = locate(z); return bool(((d < 60) & (np.abs(lat) > d - 1) & (lat < rt[k] + 2.2) & (lat > outer[k] - 2.2)).any())
 B, Wt, Gr, R, _ = G.around(NO, P[::10], np.ones(len(P[::10]), bool), False, close=5, mine=corridor, hits=hits, skip=same)
+for a, b in G.spans(np.diff(twice) == 20) if twice else []: R.append([13, 0, *(int(v_) for k in twice[a:b + 1] for v_ in np.round(at(k, lf[k])))])
 for r in R:  # 우리가 다리 위일 때 그 밑을 지나는 길은 넘어가지 않게
     if r[1]:
         z = dense(np.array(r[2:], float).reshape(-1, 2), 5); d, k, lat = locate(z)
         if (d < 8).any() and A[k[d < 8], 5].any(): r[1] = 0
 J = K[::10]; f1 = lambda a: [round(float(x), 2) for x in a[J]]
-clean = lambda n: n.replace("(중)", "")
+part = lambda n: re.split(r"(?<!\d)\.|\.(?!\d)", n.replace("(중)", ""))  # 4.19민주묘지역의 점에서는 나누지 않는다
 data = {"len": round(float(g[-1]), 1), "step": STEP, "path": [round(float(x), 2) for x in P[::4].ravel()], "at": stop, "open": [[0, round(float(g[-1]))]], "high": [],
-        "names": [clean(n_).split(".")[0] for n_, _ in stops], "sub": [", ".join(clean(n_).split(".")[1:]) for n_, _ in stops], "mid": ["(중)" in n_ for n_, _ in stops],
+        "names": [part(n_)[0] for n_, *_ in stops], "sub": [", ".join(part(n_)[1:]) for n_, *_ in stops], "mid": ["(중)" in n_ for n_, *_ in stops],
         "rt": f1(rt), "lf": f1(lf), "n": [int(x) for x in nn[J]], "m": [int(x) for x in mm[J]], "md": f1(md), "v": [int(x) for x in A[J, 4]], "br": runs(bridge, 20, 20), "bus": runs(A[K, 6] > 0),
         "x": X, "or": openR, "ol": openL, "sig": light, "turn": [[round(a), round(b), int(l)] for a, b, l in arcs], "b": B, "w": Wt, "g": Gr, "r": R}
 fn = G.OUT / f"{NO}.json"; fn.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print("건물", len(B), "물", len(Wt), "녹지", len(Gr), "길", len(R), "다리", data["br"], "버스차로", data["bus"], "파일", fn.stat().st_size // 1024, "KB")
 st = [{"name": a, "sub": b, **({"dist": stop[k + 1] - stop[k]} if k + 1 < len(stop) else {})} for k, (a, b) in enumerate(zip(data["names"], data["sub"]))]
-(G.HERE / "game" / "data_bus.js").write_text("// make_bus.py 가 만든다. 정류장 자리와 거리는 지도에서 잰 값. © OpenStreetMap contributors, ODbL\nexport const BUS = " + json.dumps({"id": NO, "name": f"{NO}번 버스", "way": "복정역 방면", "color": tags.get("colour", "#5bb025"), "bus": 1, "st": st}, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+js = G.HERE / "game" / "data_bus.js"; all_ = {x["id"]: x for x in json.loads(js.read_text(encoding="utf-8").split("export const BUSES = ")[1].rstrip().rstrip(";"))}
+all_[NO] = {"id": NO, "name": f"{NO}번 버스", "way": WAY, "color": COLOR, "bus": 1, "st": st}
+js.write_text("// make_bus.py 가 만든다. 정류장 자리와 거리는 지도에서 잰 값. © OpenStreetMap contributors, ODbL\nexport const BUSES = " + json.dumps([all_[k] for k in ROUTES if k in all_], ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
 
-if len(sys.argv) > 1:  # 모퉁이마다 잘라 본 그림
+if len(sys.argv) > 2:  # 모퉁이마다 잘라 본 그림
     cells = []
     for a, b, l in arcs:
         c = P[int((a + b))]; S_ = 5; im = np.full((480, 480, 3), 245, np.uint8); px = lambda z: ((np.atleast_2d(z) - c) * [S_, -S_] + 240).round().astype(np.int32)
@@ -232,4 +277,4 @@ if len(sys.argv) > 1:  # 모퉁이마다 잘라 본 그림
             i = min(len(P) - 1, z[0] * 2); cv2.line(im, px(at(i, lf[i]))[0].tolist(), px(at(i, rt[i]))[0].tolist(), (255, 0, 0), 2)
         cv2.putText(im, f"{a:.0f} {'L' if l else 'R'}", (8, 24), 0, .8, (0, 0, 0), 2); cells.append(im)
     while len(cells) % 5: cells.append(np.full((480, 480, 3), 255, np.uint8))
-    cv2.imencode(".png", np.vstack([np.hstack(cells[i:i + 5]) for i in range(0, len(cells), 5)]))[1].tofile(sys.argv[1])
+    cv2.imencode(".png", np.vstack([np.hstack(cells[i:i + 5]) for i in range(0, len(cells), 5)]))[1].tofile(sys.argv[2])

@@ -1,4 +1,4 @@
-// 시내버스: 핸들·페달, 신호등, 다른 차, 정류장. 길 모양과 차로·신호 자리는 지도(geo/3217.json, make_bus.py), 나머지는 어림
+// 시내버스: 핸들·페달, 신호등, 다른 차, 정류장. 길 모양과 차로·신호 자리는 지도(geo/<노선>.json, make_bus.py), 나머지는 어림
 // game.js 가 g 로 자기 도구를 넘겨준다. 길 위의 자리는 지하철과 똑같이 [달린 거리 s, 달리는 선에서 오른쪽으로 옆 거리(m)]로 적는다
 export default function makeBus(g) {
   const { THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP } = g;
@@ -120,7 +120,7 @@ export default function makeBus(g) {
     // 정류장
     g.geo.at.forEach((q, i) => {
       const s = q - base; if (s < a + 20 || s > b - 20) return;
-      const e = g.geo.mid[i] ? 2.1 : rt(s), r = rng(3217 + i), name = g.geo.names[i], then = g.geo.names[i + 1], man = [], dark = [], deep = g.geo.mid[i] ? 1.9 : 2.7;
+      const e = g.geo.mid[i] ? 2.1 : rt(s), r = rng(g.line.id + i), name = g.geo.names[i], then = g.geo.names[i + 1], man = [], dark = [], deep = g.geo.mid[i] ? 1.9 : 2.7;
       boxes(P.steel, [[s + 0.6, e + 0.55, 1.5, 0.08, 2.9, 0.08], ...[-2, -5, -8].flatMap(d => [[s + d, e + deep, 1.35, 0.09, 2.5, 0.09]])]); boxes(P.dark, [[s - 5, e + deep - 0.75, 2.62, 1.9, 0.12, 6.6]]);
       boxes(P.glass, [[s - 5, e + deep + 0.02, 1.45, 0.04, 1.9, 6]]); boxes(P.wood, [[s - 5, e + deep - 0.35, 0.6, 0.42, 0.07, 3.4]]);
       cards(sign(0.95, 1.25, (c, w, h) => {  // 표지판: 정류장 이름, 노선 번호, 다음 정류장
@@ -179,7 +179,7 @@ export default function makeBus(g) {
     c.s = s; c.free = null; c.v = c.v0 = 9 + dice() * 4.5; const n = lanesOf(c); c.on = false;
     if (n < 1 || s + base < 5 || s + base > g.geo.len - 5 || inside(xs, s, 12)) return;
     c.j = Math.floor(dice() * n); if (c.d > 0) { if (central(s) && !c.j) return; if (c.j === n - 1 && !central(s) && dice() < 0.6) return; }  // 버스차로는 비우고 맨 오른쪽 차로는 드물게
-    if (Math.abs(s - S.s + LEN / 2) < 16 || B.cars.some(o => o !== c && o.on && o.d === c.d && o.j === c.j && Math.abs(o.s - s) < 11)) return;
+    if (Math.abs(s - S.s + LEN / 2) < 16 || B.cars.some(o => o !== c && o.on && o.d === c.d && o.j === c.j && Math.abs(o.s - s) < 28)) return;
     c.lat = sideOf(c); c.on = true;
   }
   function traffic() {
@@ -201,7 +201,8 @@ export default function makeBus(g) {
       } else for (const q of reds) { const stop = q.b + (q.kind === 2 ? 3 : 7); if (c.s - stop > 1 && (light(q)[0] === 0 || c.s - stop > c.v * 2)) look(c.s - stop - 2.6, 0); }
       const gapWish = 2 + Math.max(0, c.v * 1.2 + c.v * (c.v - vl) / 4), top = Math.min(c.v0, limAt(c.s) * 0.95);
       c.v = Math.max(0, c.v + dt * clamp(1.6 * (1 - (c.v / top) ** 4 - (lead < 1e8 ? (gapWish / Math.max(lead, 0.3)) ** 2 : 0)), -6, 1.6));
-      const was = c.s; c.s += c.d * c.v * dt; const t = turns.find(([u, v]) => c.d > 0 ? was < u - 8 && c.s >= u - 8 : was > v + 8 && c.s <= v + 8);
+      const was = c.s; c.s += c.d * c.v * dt; if (c.d < 0 && !opp(c.s - 12)) { const p = pt(c.s, c.lat); c.free = { x: p.x, z: p.z, h: p.h + Math.PI, t: 3 }; continue; }  // 맞은편 찻길이 갈라져 나가면 곧장 빠진다
+      const t = turns.find(([u, v]) => c.d > 0 ? was < u - 8 && c.s >= u - 8 : was > v + 8 && c.s <= v + 8);
       if (t && !(c.d > 0 && (t[2] ? c.j === 0 : c.j === nl(c.s) - 1))) { const p = pt(c.s, c.lat); c.free = { x: p.x, z: p.z, h: p.h + (c.d > 0 ? 0 : Math.PI), t: 0 }; continue; }  // 도는 차로가 아니면 곧장 간다
       const goal = sideOf(c); c.lat += clamp(goal - c.lat, -dt * 1.6, dt * 1.6);
       if (Math.abs(goal - c.lat) > 4) c.on = false;
@@ -272,8 +273,8 @@ export default function makeBus(g) {
       const far = S.s + S.v * 3 + 10; goal = clamp(goal, Math.max(lf(S.s), Math.min(0, lf(far))) + HALF + 0.1, Math.max(0.45, Math.min(edge(S.s), edge(far)) - HALF - 0.1));  // 앞에서 좁아지는 턱도 미리 피한다
     } else {
       if (B.lane !== null && (room() < 60 + 40 * Math.abs(B.side) / W || central(S.s))) { B.lane = null; if (S.v > 1) flash('다시 안내선 차로로 돌아갑니다'); }
-      goal = B.goal = want(S.s); const far = goal - B.side;
-      if (!turn && Math.abs(far) > 0.9) { B.blink = Math.sign(far); if (Math.abs(B.r.lat - B.side) < 0.8 && beside(B.side, goal) && (B.lane !== null || room() > 50 + 25 * Math.abs(far) / W)) { goal = B.side; B.hush = 0.4; } }  // 옆 차가 지나갈 때까지 기다린다
+      goal = B.goal = B.lane === null ? want(S.s) : Math.max(want(S.s), want(S.s + 50)); const far = goal - B.side;  // 앞에서 왼쪽 차로가 없어지면 미리 오른쪽으로 옮긴다
+      if (!turn && Math.abs(far) > 0.9) { B.blink = Math.sign(far); if (Math.abs(B.r.lat - B.side) < 0.8 && beside(B.side, goal) && (B.lane !== null || room() > 50 + 25 * Math.abs(far) / W)) { goal = Math.max(B.side, lf(S.s) + HALF + 0.1); B.hush = 0.4; } }  // 옆 차가 지나갈 때까지 기다린다
     }
     B.hush = Math.max(0, (B.hush ?? 0) - dt); B.side += clamp(goal - B.side, -slide, slide) * (S.pro && Math.abs(u) > 0.15 ? Math.abs(u) : 1);
     aim = go ? clamp(Math.atan(BASE * k / (1 - k * B.r.lat)) + clamp(-0.09 * clamp(B.r.lat - B.side, -1.5, 1.5) - 0.85 * B.r.psi, -soft, soft), -LOCK, LOCK) : 0;
@@ -327,7 +328,7 @@ export default function makeBus(g) {
   }
   const begin = () => { B.red = null; S.ref = Math.ceil(pace() * (S.ev === 'fast' ? 1.12 : 1.25) + 10); flash(S.ev ? EV[S.ev][1] : S.k ? '' : S.pro ? '누르는 쪽으로 움직이고 놓으면 차로에 맞춰 섭니다' : '핸들은 스스로 돕니다. 가속과 브레이크를 누르고 계세요', S.ev || !S.k ? 6000 : 0); };
   const events = (i, seg) => [seg.dist >= 420 && 'slow', 'fast', 'rain', g.geo.turn.some(([a, b]) => a > g.geo.at[i] + 20 && b < g.geo.at[i + 1] - 10) && 'soft'];
-  const notice = () => [`3217/now-${S.i + 1}`, S.i + 2 < g.st.length ? `3217/next-${S.i + 2}` : '3217/final'];
+  const notice = () => [`${g.line.id}/now-${S.i + 1}`, S.i + 2 < g.st.length ? `${g.line.id}/next-${S.i + 2}` : '3217/final'];
 
   // ── 화면 ──
   const text = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };

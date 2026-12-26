@@ -7,28 +7,44 @@ import json, pathlib, re, subprocess, sys
 HERE = pathlib.Path(__file__).parent
 OUT = HERE / "game" / "snd" / "say"
 LINES = json.loads((HERE / "game" / "data.js").read_text(encoding="utf-8").split("export const LINES = ")[1].rstrip().rstrip(";"))
-BUS = json.loads((HERE / "game" / "data_bus.js").read_text(encoding="utf-8").split("export const BUS = ")[1].rstrip().rstrip(";"))
-STOP = {  # 정류장 이름을 읽는 말. 없으면 이름 그대로 읽는다
-    "건대입구역사거리": "건대입구역사거리, 건대병원",
-    "성수사거리": "성수사거리, 성수초등학교",
-    "청담역": "청담역, 경기고교",
+BUSES = json.loads((HERE / "game" / "data_bus.js").read_text(encoding="utf-8").split("export const BUSES = ")[1].rstrip().rstrip(";"))
+STOP = {  # 이름과 읽는 말이 다른 정류장. 나머지는 이름과 부이름을 그대로 읽는다
     "봉은사": "봉은사, 삼성일파출소 앞",
-    "강남경찰서": "강남경찰서, 강남운전면허시험장",
     "잠실새내역4번출구": "잠실새내역 사번 출구",
     "잠실트리지움아파트앞": "잠실트리지움아파트 앞",
-    "잠실역": "잠실역, 롯데월드",
-    "석촌호수": "석촌호수, 한솔병원",
-    "가락시장": "가락시장, 가락시장역",
     "문정1동주민센터": "문정일동주민센터, 로데오거리",
     "가락현대1차아파트정문": "가락현대 일차아파트정문",
     "가락쌍용1차아파트": "가락쌍용 일차아파트",
     "개롱역3번출구": "개롱역 삼번 출구",
-    "보인고교": "보인고교, 오금동삼성아파트",
     "거여역5번출구": "거여역 오번 출구",
     "위례포레샤인18단지": "위례포레샤인 십팔단지",
-    "하남시위례도서관": "하남시위례도서관, 스타필드시티, 위례스타힐스",
-    "송례중학교": "송례중학교, 송파꿈에그린",
     "위례포레샤인": "위례포레샤인, 위례 삼십일단지후문",
+    "4.19민주묘지역": "사일구 민주묘지역",
+    "빨래골입구": "빨래골입구, 수유일동주민센터",
+    "롯데마트삼양점": "롯데마트삼양점, 래미안 일차아파트",
+    "동대문역사문화공원역8번출구": "동대문역사문화공원역 팔번 출구",
+    "장충체육관앞": "장충체육관 앞",
+    "약수역10번출구": "약수역 십번 출구",
+    "약수역8번출구": "약수역 팔번 출구, 신당사회복지관",
+    "송도병원건너": "송도병원 건너",
+    "다산동": "다산동, 버티고개역 일번 출구",
+    "지하철2호선강남역": "지하철 이호선 강남역",
+    "창신교회앞": "창신교회 앞, 서리풀노리학교",
+    "서울교대정문앞": "서울교대정문 앞",
+    "교대역13번출구": "교대역 십삼번 출구",
+    "교대역2번출구": "교대역 이번 출구",
+    "고대앞": "고대 앞",
+    "우리은행장안지점앞": "우리은행장안지점 앞",
+    "장한평역2번출구": "장한평역 이번 출구",
+    "청년회의소앞": "청년회의소 앞",
+    "동아·위더스빌아파트": "동아, 위더스빌아파트",
+    "동답한신·동아아파트": "동답한신, 동아아파트",
+    "동대문구·성동구선거관리위원회": "동대문구, 성동구선거관리위원회",
+    "장안동삼성쉐르빌아파트앞": "장안동삼성쉐르빌아파트 앞",
+    "NH농협장안평지점": "엔에이치농협 장안평지점",
+    "장안2동주민센터": "장안이동주민센터",
+    "장안동현대아파트앞": "장안동현대아파트 앞",
+    "휘경2동주민센터": "휘경이동주민센터",
 }
 NUM = "영일이삼사오육칠팔구"
 RAIL = {**{str(n): (NUM[n] + "호선", f"Line {n}") for n in range(1, 10)}, "gj": ("경의중앙선", "the Gyeongui Jungang Line"), "sb": ("수인분당선", "the Suin Bundang Line"),
@@ -49,13 +65,15 @@ def texts():
                 t["ko-to-" + code] = ", ".join(k) + (" 열차로" if k[-1].endswith("노선") else "로" if k[-1][-1] in "도" else "으로") + " 갈아타실 분은 이번 역에서 내리시기 바랍니다."
                 t["en-to-" + code] = "You can transfer to " + (", ".join(e[:-1]) + " and " + e[-1] if len(e) > 1 else e[0]) + "."
     t["3217/doors"] = "문이 닫힙니다."; t["3217/final"] = "이 버스의 마지막 정류장입니다. 두고 내리시는 물건이 없는지 확인해 주시기 바랍니다."
-    for i, s in enumerate(BUS["st"]):
-        n = STOP.get(s["name"], s["name"]); t[f"3217/now-{i}"] = f"이번 정류장은 {n}입니다."
-        if i: t[f"3217/next-{i}"] = f"다음 정류장은 {n}입니다."
+    for b in BUSES:
+        for i, s in enumerate(b["st"]):
+            n = STOP.get(s["name"], ", ".join(filter(None, (s["name"], s["sub"])))); t[f"{b['id']}/now-{i}"] = f"이번 정류장은 {n}입니다."
+            if i: t[f"{b['id']}/next-{i}"] = f"다음 정류장은 {n}입니다."
     return t
 
 if __name__ == "__main__":
-    (OUT / "3217").mkdir(parents=True, exist_ok=True); T = texts()
+    T = texts()
+    for b in BUSES: (OUT / str(b["id"])).mkdir(parents=True, exist_ok=True)
     if len(sys.argv) < 2:
         print(json.dumps(T, ensure_ascii=False, indent=0)); sys.exit()
     trim = "silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.03"
