@@ -50,6 +50,7 @@ A browser game where you drive Seoul Subway Line 2, Line 4, the Gyeongui-Jungang
 - 기사 모드는 왼쪽·오른쪽을 누르는 동안 옆으로 가고 놓으면 차로에 맞춰 섭니다. 모퉁이에서는 도는 쪽을 누르고 있어야 합니다. 바닥의 초록 화살표가 정류장까지 가는 길입니다
 - 빨간불 통과, 과속, 연석, 중앙선, 다른 차와 부딪침은 어길 때마다 10점을 잃습니다
 - 신호를 기다리는 시간은 재지 않습니다
+- 문은 정차 위치에서 앞뒤 10 m 안에 서면 열립니다. 5 m보다 어긋나면 정차 점수가 없습니다
 
 ### 결과 카드와 친구 도전
 
@@ -67,12 +68,19 @@ A browser game where you drive Seoul Subway Line 2, Line 4, the Gyeongui-Jungang
 
 - 실제 자료(지도): 노선이 지나는 길, 정류장 자리, 길이 굽은 모양, 한강 다리, 건물이 앉은 자리, 중앙차로 정류장, 지도에 적힌 차로 수와 제한속도, 신호등이 있는 교차로
 - 어림: 차로 폭(3.2 m), 차로 수나 제한속도가 지도에 없는 곳의 값, 모퉁이 반지름, 버스의 가속과 제동, 기준 시간, 신호가 바뀌는 시간, 다른 차와 승객, 나무와 가로등, 정류장 모양
+- 길가의 실제 자료(지도): 지하철 출입구 번호와 역 이름, 표지에 적힌 제한속도. 출입구 자리도 지도 값이지만 보도에 맞춰 조금 옮겼고 정류장이나 건널목과 겹치는 곳은 뺐습니다
+- 길가의 어림: 가게와 간판, 아파트 동 번호, 전봇대와 전깃줄, 화단, 소화전과 우체통, 빈터에 세워 둔 차와 가림막, 길바닥 화살표, 걷는 사람. 간판에는 업종 이름만 적었습니다
 - 3217번의 정류장 이름과 차례는 지도에 적힌 노선을 따릅니다. 144번과 2211번은 서울시 버스 정보를 보여 주는 공개 페이지([144번](https://info.koreacharts.com/citybus/seoul/route/100100023/contents.html), [2211번](https://info.koreacharts.com/citybus/seoul/route/100100194/contents.html), 2026-12-27 확인)를 따랐습니다
 - 144번과 2211번이 지나는 큰 교차로 가운데 지도에 신호등이 빠진 22곳에는 신호등을 어림으로 세웠습니다
 - 144번의 우이동차고지기점과 종로중부새마을금고 정류장은 뺐습니다. 차고지 안에 있거나 유턴해야 들를 수 있는 곳입니다
 - 2211번의 장안동삼성쉐르빌아파트앞은 지도에 같은 이름의 정류장이 없어 자리를 어림했습니다. 모퉁이나 찻길이 넓어지는 자리에 걸린 정류장 다섯 곳은 9~16 m 옮겼습니다
 - 실제 운행 시간표와 신호 시간표는 쓰지 않았습니다
-- 거울에 비친 모습은 그림입니다. 방향지시등과 길을 건너는 사람은 없습니다. 반대 방향 노선도 없습니다
+- 거울에 비친 모습은 그림입니다. 방향지시등은 없습니다. 길을 건너는 사람은 우리 신호가 빨간불일 때만 나옵니다. 반대 방향 노선도 없습니다
+
+### 멀리 보이는 산과 탑
+
+- 실제 자료: 지도에 높이가 적힌 봉우리 1,500곳과 N서울타워, 롯데월드타워, 63빌딩의 방향과 높이
+- 어림: 봉우리에서 내려오는 산의 모양과 바위 색, 탑의 생김새, 눈높이(바다에서 40 m)
 
 ### 지하철
 
@@ -100,6 +108,7 @@ python -m http.server 8841 --directory game
 - `make_data.py`: 역간거리와 좌표로 `game/data.js`를 만듭니다
 - `make_geo.py`: OpenStreetMap 원본으로 `game/geo/*.json`을 만듭니다 (duckdb, numpy, scipy, opencv-python 필요)
 - `make_bus.py <노선번호>`: 같은 지도 원본으로 버스 노선의 길과 정류장 `game/geo/<노선번호>.json`, `game/data_bus.js`를 만듭니다. 한 번에 한 노선씩 돌립니다
+- `make_extra.py`: 같은 지도 원본으로 봉우리와 버스길 둘레의 지하철 출입구 `game/data_extra.js`를 만듭니다. 버스 노선을 더하면 다시 돌립니다
 - `make_say.py`: 안내방송 문장 목록을 만들고 녹음을 `game/snd/say/*.mp3`로 다듬습니다 (ffmpeg 필요)
 - `make_img.py`: 원본 그림을 이어 붙는 재질로 다듬습니다
 
@@ -108,7 +117,7 @@ python -m http.server 8841 --directory game
 | 대상 | 라이선스 |
 |---|---|
 | 코드와 `game/img` 그림 | [MIT](LICENSE). 그림은 Z-Image로 생성 |
-| `game/geo` 지도 자료와 `game/data_bus.js` 정류장 자료 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
+| `game/geo` 지도 자료와 `game/data_bus.js` 정류장 자료, `game/data_extra.js` 봉우리와 출입구 자료 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
 | `game/data.js` 역 자료 | 서울 열린데이터광장 공공데이터(OA-12034, OA-22534, OA-21232), 이용허락범위 제한 없음. 경의중앙선 거리는 위 지도에서 잰 값(ODbL) |
 | `game/snd` 소리 | CC0 1.0. [만든 이 목록](game/snd/CREDITS.md) |
 | `game/snd/say` 안내방송 | [MIT](LICENSE). Qwen3-TTS로 생성 |

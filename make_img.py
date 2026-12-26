@@ -44,10 +44,11 @@ def bleed(rgb, al):  # 투명한 곳에 가까운 색을 채워 가장자리 색
     return out
 def green(a):  # 발밑 그림자는 초록이 옅어 문턱을 낮춘다
     d = a[..., 1] - np.maximum(a[..., 0], a[..., 2]); foot = (np.arange(len(a)) > len(a) * .9)[:, None]; return np.where(foot, (d - 3) / 9, (d - 16) / 14)
-white = lambda a: (a.min(2) - 205) / 25
+white = lambda a: (a.min(2) - 165) / 30 * (a.max(2) - a.min(2) < 45)  # 잎 가장자리의 흰 테까지 지운다
 
-cells = []
-for n in ("people1", "people2"):
+def people(names):
+  cells = []
+  for n in names:
     a = load(n); al = cv2.erode(cut(a, green), np.ones((3, 3))); a[..., 1] = np.minimum(a[..., 1], np.maximum(a[..., 0], a[..., 2]) + 2)  # 초록 번짐 제거
     top = np.array([(np.flatnonzero(c > .5)[:1].tolist() or [9999])[0] for c in al.T]); band = top < np.sort(top)[60] + 70   # 머리가 있는 열
     e = np.flatnonzero(np.diff(np.r_[0, band.astype(int), 0])); head = [(p + q) / 2 for p, q in zip(e[::2], e[1::2]) if q - p > 25]
@@ -56,14 +57,24 @@ for n in ("people1", "people2"):
         m = al[:, int(p):int(q)]; k, lab, st, _ = cv2.connectedComponentsWithStats((m > .5).astype(np.uint8)); i = 1 + st[1:, 4].argmax(); x, y, w, h, _ = st[i]
         one = np.where(lab[y:y + h, x:x + w] == i, m[y:y + h, x:x + w], 0); s = 380 / h
         c = np.dstack([bleed(a[y:y + h, int(p) + x:int(p) + x + w], one), one * 255]); cells.append((n, w / h, cv2.resize(c, (round(w * s), 380), interpolation=cv2.INTER_AREA)))
-print("사람", len(cells), [round(c[1], 2) for c in cells])
-sheet = np.zeros((384, 1536, 4), np.float32); W = 1536 // 8
-for i, (_, _, c) in enumerate([cells[k] for k in (0, 1, 3, 4, 5, 6, 8, 9)]):
-    c = c[:, max(0, (c.shape[1] - W) // 2):][:, :W]; x = i * W + (W - c.shape[1]) // 2; sheet[4:, x:x + c.shape[1]] = c
-save("people", sheet, 86)
+  print("사람", len(cells), [round(c[1], 2) for c in cells]); return cells
+def sheet(name, cells):
+    W = 1536 // 8; sheet = np.zeros((384, 1536, 4), np.float32)
+    for i, (_, _, c) in enumerate(cells): c = c[:, max(0, (c.shape[1] - W) // 2):][:, :W]; x = i * W + (W - c.shape[1]) // 2; sheet[4:, x:x + c.shape[1]] = c
+    save(name, sheet, 86)
+cells = people(("people1", "people2")); sheet("people", [cells[k] for k in (0, 1, 3, 4, 5, 6, 8, 9)])
 
 a = tone(load("tree"), .6, .92); al = cut(a, white); ys, xs = np.nonzero(al > .5); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
 save("tree", cv2.resize(np.dstack([bleed(a, al), al * 255])[y0:y1, x0:x1], (256, 256), interpolation=cv2.INTER_AREA), 84)
 a = load("ridge"); sk = a.min(2) > 188; top = np.array([np.flatnonzero(np.convolve(~sk[:, x], np.ones(12), "valid") > 10)[0] for x in range(sk.shape[1])], np.float32)
 top = cv2.medianBlur(top[None].repeat(3, 0).astype(np.uint16), 5)[1].astype(np.float32); al = np.clip(np.arange(sk.shape[0])[:, None] - top[None], 0, 1)
 y0 = int(np.percentile(top, 2)); save("ridge", cv2.resize(np.dstack([a, al * 255])[y0:], (1024, 256), interpolation=cv2.INTER_AREA), 84)
+
+# 버스길 풍경(12-27): 가게 칸 셋, 빌라 창 3 × 3, 숲, 나무 셋, 걷는 사람(뒷모습 넷과 왼쪽으로 가는 옆모습 넷)
+a = load("store"); save("store", np.hstack([size(a[448:700, p:q], 256, 256) for p, q in ((22, 360), (362, 753), (756, 1078))]), 84)
+save("villa", size(even(load("villa"), .4)[145:1023, 53:986], 512, 512))
+a = tone(even(load("forest"), .8), .75, .95); save("forest", size(wrap(a, 200, 200, 800, 800, 180, 180), 512, 512), 80)
+for n in ("zelkova", "ginkgo", "pine"):
+    a = tone(load(n), .62, .9); al = cut(a, white); k, lab, st, _ = cv2.connectedComponentsWithStats((al > .3).astype(np.uint8)); x, y, w, h, _ = st[1 + st[1:, 4].argmax()]; al = np.where(lab == 1 + st[1:, 4].argmax(), al, 0)
+    side = max(w, h); c = np.zeros((side, side, 4), np.float32); c[side - h:, (side - w) // 2:(side - w) // 2 + w] = np.dstack([bleed(a, al), al * 255])[y:y + h, x:x + w]; save(n, cv2.resize(c, (256, 256), interpolation=cv2.INTER_AREA), 84)
+cells = people(("walk1", "walk2", "walk3")); sheet("walk", [cells[k] for k in (0, 1, 2, 3, 4, 7, 8, 11)])
