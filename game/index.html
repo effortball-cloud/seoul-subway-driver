@@ -99,6 +99,9 @@
   .lines { display: flex; gap: 8px; margin-top: 18px; }
   #lines { display: grid; grid-template-columns: repeat(3, 1fr); }
   .lines button { flex: 1; padding: 11px 2px; white-space: nowrap; font-size: clamp(12px, 3.9vw, 15px); font-weight: 800; }
+  #today { --btn: color-mix(in srgb, var(--line) 70%, #000); display: block; width: 100%; margin-top: 16px; padding: 11px 14px; text-align: left; border-left: 6px solid var(--line); word-break: keep-all; }
+  #today span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; font-weight: 700; color: #b6bec7; } #tRec { color: var(--amber); } #today b { display: block; margin-top: 3px; font-size: 15px; font-weight: 800; }
+  #today[aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; } #today[aria-pressed=true] span, #today[aria-pressed=true] #tRec { color: #fff; } #today + .lines { margin-top: 10px; }
   #mode { margin-top: 8px; } #how { word-break: keep-all; }
   .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
   #best { font-size: 13px; margin-top: 10px; }
@@ -119,6 +122,7 @@
   dt { color: var(--dim); } dd { text-align: right; font-weight: 700; }
   kbd { font: inherit; font-size: 12px; background: #2a3038; border-radius: 5px; padding: 2px 7px; color: var(--ink); }
   .go { width: 100%; margin-top: 22px; padding: 14px; font-size: 16px; font-weight: 800; background: var(--btn); border-color: var(--btn); color: #fff; }
+  #start { position: sticky; bottom: 0; box-shadow: 0 8px 0 10px var(--panel); }  /* 메뉴가 길어도 늘 보이게 */
   .go:disabled { filter: grayscale(1) brightness(0.7); }
   .go:active { background: var(--btn); filter: brightness(0.85); }
   .pts { font-size: 48px; font-weight: 800; letter-spacing: -0.03em; margin-top: 10px; }
@@ -131,8 +135,8 @@
     #menu .box > * { grid-column: 1 / -1; } #menu h1 { font-size: 22px; margin-top: 0; align-self: center; } #about { display: none; }
     #menu .box > label { grid-column: 1; grid-row: 4; } #menu .box > select { grid-column: 1; grid-row: 5; }
     #menu .box > label[for=len], #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
-    #menu .box > h1 { grid-column: 1; grid-row: 1; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; margin-top: 10px; grid-template-columns: repeat(4, 1fr); } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 9px 2px; } #how { display: none; }
-    #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 12px; } #dare { margin-top: 10px; padding: 8px 12px; } #dare:not([hidden]) + #best { display: none; }
+    #menu .box > h1 { display: none; } #menu .box > #today { grid-column: 1; grid-row: 1; margin: 0; padding: 4px 10px; } #today span { flex-wrap: nowrap; font-size: 11px; } #today b { margin-top: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; margin-top: 10px; grid-template-columns: repeat(4, 1fr); } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 9px 2px; } #how { display: none; }
+    #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 8px; } #dare { margin-top: 6px; padding: 3px 12px; } #dare:not([hidden]) + #best { display: none; }
     #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
     #end .box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } #end .box > * { grid-column: 1; } #end .badge { justify-self: start; } #end .box > dl { grid-column: 2; grid-row: 1 / 6; margin-top: 0; align-self: center; }
     body.bus .dash { background: none; border: 0; box-shadow: none; pointer-events: none; } body.bus .dash button, body.bus #wheel { pointer-events: auto; } body.bus .dash button { background: #1b1f24d9; } body.bus .spd { text-shadow: 0 1px 4px #000; } body.bus .spd span, body.bus .spd small, body.bus .mid p { color: #fff; }
@@ -177,6 +181,7 @@
   <div class="box">
     <h1>지하철·버스 운전</h1>
     <p id="about">실제 역간거리와 운행 시간으로 달립니다.</p>
+    <button id="today"><span><i>오늘의 노선 <i id="tDay" class="num"></i></i><i id="tRec" class="num"></i></span><b id="tWay"></b></button>
     <div id="lines" class="lines"></div>
     <div id="mode" class="lines"><button data-pro="">쉬운 운전</button><button data-pro="1" data-bus="기사 모드">기관사 모드</button></div>
     <p id="how"></p>
@@ -236,6 +241,7 @@
       <dt class="pro rule">규칙 위반</dt><dd id="ePro" class="pro num rule">-</dd>
       <dt class="fare">모신 손님</dt><dd id="eFare" class="fare num">-</dd>
       <dt class="fare">승객 만족도</dt><dd id="eMood" class="fare num">-</dd>
+      <dt id="eDayN" hidden>오늘의 노선</dt><dd id="eDay" class="num" hidden></dd>
       <dt id="eDareN" hidden>친구 기록</dt><dd id="eDare" class="num" hidden></dd>
       <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
     </dl>

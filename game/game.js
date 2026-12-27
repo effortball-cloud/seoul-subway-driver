@@ -989,9 +989,10 @@ function finish() {
   $('ePro').textContent = `${S.broke}번`;
   if (line.bus) { $('eFare').textContent = `${S.rode}명`; $('eMood').textContent = `${Math.round(S.mood)}%`; }
   $('eBest').textContent = S.total > old ? '새 기록' : `${old}점`;
-  const d = dared(), gap = d && S.total - d.score;
-  $('eDareN').hidden = $('eDare').hidden = !d;
-  if (d) { $('eDare').textContent = `${d.score}점${gap > 0 ? `보다 ${gap}점 높음` : gap < 0 ? `보다 ${-gap}점 낮음` : '과 같음'}`; $('eDare').className = gap > 0 ? 'num win' : gap < 0 ? 'num late' : 'num'; }
+  $('eDayN').hidden = $('eDay').hidden = !S.day; if (S.day) { const r = saveToday(); $('eDay').textContent = `최고 ${r.best}점${runText(r.streak)}`; }
+  const d = dared(), friend = d?.score >= 0, gap = friend && S.total - d.score;
+  $('eDareN').hidden = $('eDare').hidden = !friend;
+  if (friend) { $('eDare').textContent = `${d.score}점${gap > 0 ? `보다 ${gap}점 높음` : gap < 0 ? `보다 ${-gap}점 낮음` : '과 같음'}`; $('eDare').className = gap > 0 ? 'num win' : gap < 0 ? 'num late' : 'num'; }
   $('bLink').textContent = '친구에게 도전';
 }
 
@@ -1001,12 +1002,29 @@ const [, ...code] = location.hash.match(/^#c=(\d{1,4})\.(\d{1,3})\.([05])\.([01]
 let dare = code.length ? { k: LINES.findIndex(l => l.id === sent[0]), from: sent[1], len: sent[2], pro: sent[3] === 1, seed: sent[4], score: sent[5] } : null;
 if (dare && !(dare.k >= 0 && dare.from < LINES[dare.k].st.length - !LINES[dare.k].loop)) dare = null;
 const dared = () => dare && want === dare.k && +$('from').value === dare.from && +$('len').value === dare.len && S.pro === dare.pro ? dare : null;  // 지금 고른 코스가 도전받은 코스일 때만
+
+// ── 오늘의 노선: 한국 날짜로 코스와 임무를 정해 서버 없이도 모두 같다. 점수 없는 도전으로 다룬다 ──
+const today = () => Math.floor((Date.now() + 324e5) / 864e5), dayText = d => { const t = new Date(d * 864e5); return `${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일`; };
+function daily(day = today()) {
+  const k = day * 5 % LINES.length, { st, loop } = LINES[k], r = rng(day);  // shortcut: 5칸씩 건너 지하철과 버스가 번갈아 나온다. 노선 수가 5의 배수가 되면 다른 수로 바꾼다
+  const from = st.map((_, i) => i).filter(i => (loop || i + 5 < st.length) && Array.from({ length: 5 }, (_, j) => st[(i + j) % st.length].dist).reduce((a, b) => a + b) <= 1e4);  // 너무 오래 걸리는 구간은 뺀다
+  return { k, from: from[Math.floor(r() * from.length)], len: 5, pro: false, seed: Math.floor(r() * 1e9), day };
+}
+const isToday = () => { const d = dared(), t = daily(); return d && ['k', 'from', 'len', 'pro', 'seed'].every(x => d[x] === t[x]) ? t.day : 0; };  // 친구가 보낸 오늘의 노선도 여기에 든다
+const record = () => ({ day: store.get('subway.today.day'), best: store.get('subway.today.best'), streak: store.get('subway.today.streak') });
+function saveToday() {
+  const r = record();
+  if (S.day > r.day) Object.assign(r, { streak: S.day === r.day + 1 ? r.streak + 1 : 1, day: S.day, best: S.total }); else if (S.day === r.day) r.best = Math.max(r.best, S.total);
+  for (const k in r) store.set(`subway.today.${k}`, r[k]);
+  return r;
+}
+const runText = n => n > 1 ? ` · ${n}일 연속` : '';
 const cm = e => e === Infinity ? '통과' : e < 1 ? `${Math.round(e * 100)} cm` : `${e.toFixed(1)} m`;
 const home = location.origin + location.pathname;
 async function sendLink() {
-  const url = `${home}#c=${line.id}.${$('from').value}.${$('len').value}.${+S.pro}.${S.seed}.${S.total}`, text = `${line.bus ? '버스' : '지하철'} 운전에서 ${S.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
+  const url = `${home}#c=${line.id}.${$('from').value}.${$('len').value}.${+S.pro}.${S.seed}.${S.total}`, text = S.day ? `오늘의 노선 ${dayText(S.day)} ${S.total}점 ${S.log.map(([, e]) => e <= 1 ? '🟩' : e <= 3 ? '🟨' : '🟥').join('')}` : `${line.bus ? '버스' : '지하철'} 운전에서 ${S.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, text, url }).catch(() => {});  // 보내기 창을 닫은 것은 오류가 아니다
-  try { await navigator.clipboard.writeText(url); $('bLink').textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); }
+  try { await navigator.clipboard.writeText(S.day ? `${text}\n${url}` : url); $('bLink').textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); }
 }
 function drawCard() {  // 1080×1350 그림. 배경은 마지막 역에 서 있는 지금 화면
   const W = 1080, H = 1350, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H;
@@ -1014,7 +1032,7 @@ function drawCard() {  // 1080×1350 그림. 배경은 마지막 역에 서 있�
   const put = (t, x, y, color = '#fff', align = 'left', max) => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y, max); };
   draw(); const v = renderer.domElement, k = Math.max(W / v.width, H / v.height); g.drawImage(v, (W - v.width * k) / 2, (H - v.height * k) / 2, v.width * k, v.height * k);
   shade(g, 0, 0, W, H, true, [0, 'rgba(8,10,12,0.5)'], [0.45, 'rgba(8,10,12,0.62)'], [1, 'rgba(8,10,12,0.92)']); box(g, C, 0, 0, W, 18);
-  F(800, 38); put(`${line.name}${S.pro ? line.bus ? ' 기사 모드' : ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
+  F(800, 38); if (S.day && record().streak > 1) put(`${record().streak}일 연속`, W - 80, 122, '#ffb020', 'right'); put(`${S.day ? `오늘의 노선 ${dayText(S.day)}  ` : ''}${line.name}${S.pro ? line.bus ? ' 기사 모드' : ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
   F(800, 64); put(`${st[+$('from').value].name} → ${st[nx(S.i)].name}`, 80, 204, '#fff', 'left', W - 160);
   F(900, 330); put($('eGrade').textContent, 70, 530, '#ffb020');
   F(800, 120); put(`${S.total}점`, W - 80, 440, '#fff', 'right'); F(700, 38); put(`정위치 ${S.good} / ${S.stops}`, W - 80, 508, '#aeb6bf', 'right'); if (line.bus) put(`모신 손님 ${S.rode}명 · 만족도 ${Math.round(S.mood)}%`, W - 80, 560, '#aeb6bf', 'right');
@@ -1049,7 +1067,7 @@ function start() {
   const i = +$('from').value, rest = line.loop ? N : N - 1 - i;
   Object.assign(S, { i, s: 0, v: 0, a: 0, notch: -4, total: 0, stops: 0, k: 0, combo: 0, best: 0, good: 0, won: 0, tried: 0, broke: 0, log: [], phase: 'run' });
   if (line.bus) bus.reset();
-  S.seed = dared()?.seed ?? (Math.random() * 1e9 | 0); S.plan = makePlan(i, Math.min(+$('len').value || rest, rest), S.seed);
+  S.day = isToday(); S.seed = dared()?.seed ?? (Math.random() * 1e9 | 0); S.plan = makePlan(i, Math.min(+$('len').value || rest, rest), S.seed);
   begin(); $('menu').hidden = $('end').hidden = true;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (S.sound && AC && !ctx) {  // 누른 순간에 만들어야 소리가 풀린다. 녹음 풀기는 그 뒤에
@@ -1152,7 +1170,12 @@ const LABEL = ['비상', 'B7', 'B6', 'B5', 'B4', 'B3', 'B2', 'B1', 'N', 'P1', 'P
 $('notches').innerHTML = LABEL.map((l, k) => `<i class="${k === 0 ? 'eb' : k === 8 ? 'n' : k > 8 ? 'p' : ''}">${l}</i>`).join('');
 const cells = [...$('notches').children];
 $('lines').innerHTML = LINES.map((l, k) => `<button data-k="${k}" style="--line:${l.color}">${l.name}</button>`).join('');
-const best = () => { const b = store.get(course()); $('best').textContent = b ? `이 코스 최고 기록 ${b}점` : '이 코스는 아직 기록이 없습니다'; const d = dared(); $('dare').hidden = !d; if (d) $('dare').textContent = `친구 기록 ${d.score}점에 도전합니다. 임무도 똑같이 나옵니다`; };
+const best = () => {
+  const t = daily(), r = record(), { st, name } = LINES[t.k]; if (dare?.day && dare.day !== t.day) dare = null;  // 켜 둔 채 날이 바뀌었다
+  $('tDay').textContent = dayText(t.day); $('tWay').textContent = `${name} ${st[t.from].name} → ${st[(t.from + 5) % st.length].name}`; $('today').style.setProperty('--line', LINES[t.k].color);
+  $('tRec').textContent = r.day === t.day ? `최고 ${r.best}점${runText(r.streak)}` : r.day === t.day - 1 ? `${r.streak}일 연속` : ''; $('today').setAttribute('aria-pressed', !!isToday());
+  const b = store.get(course()); $('best').textContent = b ? `이 코스 최고 기록 ${b}점` : '이 코스는 아직 기록이 없습니다'; const d = dared(); $('dare').hidden = !d; if (d) $('dare').textContent = d.score >= 0 ? `친구 기록 ${d.score}점에 도전합니다. 임무도 똑같이 나옵니다` : '오늘은 모두가 이 구간을 같은 임무로 달립니다';
+};
 function setMode(pro) {
   S.pro = pro; document.body.classList.toggle('pro', pro);
   for (const b of $('mode').children) b.setAttribute('aria-pressed', !!b.dataset.pro === pro);
@@ -1178,6 +1201,7 @@ async function pick(k) {
   Object.assign(S, { s: 0, v: 0, t: 0, k: 0, total: 0, combo: 0, plan: [null], ev: null, ref: st[0].time ?? 0, moved: false }); build();
   $('from').innerHTML = (line.loop ? st : st.slice(0, -1)).map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
   $('len').innerHTML = `<option value="5">5개 ${line.bus ? '정류장' : '역'}</option><option value="0">${line.loop ? '한 바퀴' : `${st[N - 1].name}까지`}</option>`;
+  if (dare?.k === k) { $('from').value = dare.from; $('len').value = dare.len; }
   best();
 }
 function evText(left) {  // 화면 위 임무 표시줄
@@ -1302,6 +1326,8 @@ $('start').onclick = $('again').onclick = start;
 $('home').onclick = () => { say([]); $('end').hidden = true; $('menu').hidden = false; S.phase = 'menu'; best(); };
 $('lines').onclick = e => { if (e.target.dataset.k) pick(+e.target.dataset.k); };
 $('mode').onclick = e => { if (e.target.tagName === 'BUTTON') { setMode(!!e.target.dataset.pro); store.set('subway.pro', +S.pro); best(); } };
+$('today').onclick = () => { dare = daily(); S.pro = dare.pro; pick(dare.k); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.phase === 'menu') best(); });
 $('from').onchange = $('len').onchange = best;
 $('bLink').onclick = sendLink; $('bCard').onclick = openCard; $('bSave').onclick = sendCard; $('bClose').onclick = () => { $('cardView').hidden = true; };
 addEventListener('hashchange', () => location.reload());  // 열린 채로 다른 도전 링크를 누른 경우
@@ -1310,7 +1336,6 @@ $('sound').onclick = () => { say([]); S.sound = !S.sound; wake(); $('sound').tex
 const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, depart, next, finish, lastSeg, swarm, SBOX, SCYL, solid, within, get orig() { return orig; },
   rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, get POST() { return POST; }, get world() { return world; }, get geo() { return geo; }, get line() { return line; }, get st() { return st; }, get flashText() { return flashText; }, get flashUntil() { return flashUntil; } });
 setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : LINES.findIndex(l => l.id === 2));  // 처음에는 지도가 가벼운 2호선
-if (dare) { $('from').value = dare.from; $('len').value = dare.len; best(); }
 [...Object.values(T), ...Object.values(M).map(m => m.map)].forEach(t => t && t.isTexture && renderer.initTexture(t)); renderer.compile(scene, camera);  // 처음 지상으로 나올 때 멈칫하지 않게 미리 올린다
 requestAnimationFrame(frame);
-window.game = { S, bus, camera, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, drawCard, sendLink, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용
+window.game = { S, bus, camera, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, daily, today, saveToday, best, drawCard, sendLink, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용

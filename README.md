@@ -4,7 +4,7 @@
 
 **바로 하기: https://effortball-cloud.github.io/seoul-subway-driver/**
 
-A browser game where you drive Seoul Subway Line 2, Line 4, the Gyeongui-Jungang Line and city buses 3217, 144 and 2211, built with three.js on real station distances and OpenStreetMap data. No install, no build step.
+A browser game where you drive Seoul Subway Lines 1–4, the Gyeongui-Jungang Line and city buses 3217, 144 and 2211, built with three.js on real station distances and OpenStreetMap data. No install, no build step.
 
 > 개인이 만든 비공식 게임입니다. 서울교통공사, 한국철도공사, 버스 회사와 관계가 없습니다.
 
@@ -53,6 +53,10 @@ A browser game where you drive Seoul Subway Line 2, Line 4, the Gyeongui-Jungang
 - 정류장마다 손님이 타고 내립니다. 내릴 손님이 있으면 하차벨이 울립니다. 급제동하거나 규칙을 어기거나 늦으면 만족도가 떨어지고 서 있는 손님이 많을수록 더 크게 떨어집니다. 만족도의 10분의 1이 정류장마다 점수에 더해집니다
 - 문을 닫으려 할 때 손님이 뛰어오기도 합니다. 기다려 태우면 5점을 얻고 그만큼 다음 구간의 시간이 줄어듭니다. 두고 떠나면 만족도가 떨어집니다
 - 문은 정차 위치에서 앞뒤 10 m 안에 서면 열립니다. 5 m보다 어긋나면 정차 점수가 없습니다
+
+### 오늘의 노선
+
+날마다 노선 하나와 다섯 역 구간이 정해집니다. 한국 날짜로 정하므로 그날은 모두가 같은 구간을 같은 임무로 쉬운 운전에서 달립니다. 여러 번 달려도 되고 그날의 최고 점수가 남습니다. 날마다 끝까지 달리면 연속 일수가 늘어납니다. 기록은 그 폰의 브라우저에만 저장됩니다.
 
 ### 결과 카드와 친구 도전
 
