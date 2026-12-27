@@ -8,14 +8,15 @@
 <meta property="og:title" content="지하철·버스 운전 시험판">
 <meta property="og:description" content="실제 노선과 지도로 만든 서울 지하철과 시내버스 운전 게임">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://effortball-cloud.github.io/seoul-subway-driver/">
-<meta property="og:image" content="https://effortball-cloud.github.io/seoul-subway-driver/img/og.jpg">
+<meta property="og:url" content="https://seoul-driver.hwarang-app.workers.dev/">
+<meta property="og:image" content="https://seoul-driver.hwarang-app.workers.dev/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0c0e11">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="운전 시험판">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="./app.js"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./img/icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300a84d'/%3E%3Crect x='7' y='6' width='18' height='11' rx='3' fill='%23fff'/%3E%3Ccircle cx='10' cy='22' r='2' fill='%23fff'/%3E%3Ccircle cx='22' cy='22' r='2' fill='%23fff'/%3E%3C/svg%3E">
@@ -38,6 +39,9 @@
   .top b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
   .top .r { text-align: right; flex: none; }
   .late { color: var(--red); }
+  .topl { display: flex; align-items: center; gap: 8px; }
+  #bPause { pointer-events: auto; flex: none; width: 44px; height: 44px; margin: -4px 0 -4px -4px; background: #14171bcc; font-size: 15px; font-weight: 900; letter-spacing: 1px; }
+  #toast { position: fixed; z-index: 9; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 12px 18px; border-radius: 99px; background: #f2f4f6; color: #111; font-size: 14px; font-weight: 700; white-space: nowrap; }
 
   #hint { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px;
     background: #000b; border: 1px solid #fff3; font-size: 15px; font-weight: 700; width: max-content; max-width: calc(100% - 32px); text-align: center; word-break: keep-all; }
@@ -102,6 +106,11 @@
   #today { --btn: color-mix(in srgb, var(--line) 70%, #000); display: block; width: 100%; margin-top: 16px; padding: 11px 14px; text-align: left; border-left: 6px solid var(--line); word-break: keep-all; }
   #today span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; font-weight: 700; color: #b6bec7; } #tRec { color: var(--amber); } #today b { display: block; margin-top: 3px; font-size: 15px; font-weight: 800; }
   #today[aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; } #today[aria-pressed=true] span, #today[aria-pressed=true] #tRec { color: #fff; } #today + .lines { margin-top: 10px; }
+  #resume { display: flex; align-items: center; gap: 0 8px; flex-wrap: wrap; width: 100%; margin-top: 14px; padding: 11px 14px; text-align: left; font-size: 14px; font-weight: 800; word-break: keep-all; background: #2b2412; border-color: #6b5316; color: #ffd98a; } #resume small { font-size: 12px; margin-left: auto; }
+  .tools { display: flex; gap: 6px; margin-top: 12px; } .tools button { flex: 1; padding: 9px 4px; border-radius: 99px; font-size: 13px; font-weight: 700; white-space: nowrap; } #bInstall { background: #f2f4f6; border-color: #f2f4f6; color: #111; }
+  #albumList { display: grid; gap: 8px; margin-top: 14px; } #albumList button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 2px 10px; padding: 10px 14px; text-align: left; border-left: 6px solid var(--line); }
+  #albumList b { grid-row: 1 / 3; font-size: 26px; font-weight: 900; color: var(--amber); text-align: center; } #albumList span { font-size: 14px; font-weight: 700; word-break: keep-all; } #albumList small { grid-column: 2; font-size: 12px; color: var(--dim); } #albumList i { grid-column: 3; grid-row: 1 / 3; font-size: 15px; font-weight: 800; }
+  #steps { margin: 14px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.6; word-break: keep-all; } #steps li + li { margin-top: 6px; }
   #mode { margin-top: 8px; } #how { word-break: keep-all; }
   .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
   #best { font-size: 13px; margin-top: 10px; }
@@ -133,11 +142,12 @@
     .box { padding: 14px 22px; scrollbar-width: none; }
     #menu { padding: 8px 20px; } #menu .box { width: 520px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
     #menu .box > * { grid-column: 1 / -1; } #menu h1 { font-size: 22px; margin-top: 0; align-self: center; } #about { display: none; }
-    #menu .box > label { grid-column: 1; grid-row: 4; } #menu .box > select { grid-column: 1; grid-row: 5; }
-    #menu .box > label[for=len], #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
+    #menu .box > label { position: absolute; clip-path: inset(50%); } #menu .box > select { grid-column: 1; grid-row: 5; margin-top: 8px; padding: 8px 12px; }
+    #menu .box > .tools { grid-column: 1; grid-row: 4; margin-top: 8px; } .tools button { padding: 7px 2px; font-size: 12px; } #menu .box > #resume { grid-column: 2; grid-row: 4; margin-top: 8px; padding: 3px 12px; font-size: 12px; gap: 0; }
+    #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
     #menu .box > h1 { display: none; } #menu .box > #today { grid-column: 1; grid-row: 1; margin: 0; padding: 4px 10px; } #today span { flex-wrap: nowrap; font-size: 11px; } #today b { margin-top: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; margin-top: 10px; grid-template-columns: repeat(4, 1fr); } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 9px 2px; } #how { display: none; }
     #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 8px; } #dare { margin-top: 6px; padding: 3px 12px; } #dare:not([hidden]) + #best { display: none; }
-    #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
+    #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go, #card .sub { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
     #end .box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } #end .box > * { grid-column: 1; } #end .badge { justify-self: start; } #end .box > dl { grid-column: 2; grid-row: 1 / 6; margin-top: 0; align-self: center; }
     body.bus .dash { background: none; border: 0; box-shadow: none; pointer-events: none; } body.bus .dash button, body.bus #wheel { pointer-events: auto; } body.bus .dash button { background: #1b1f24d9; } body.bus .spd { text-shadow: 0 1px 4px #000; } body.bus .spd span, body.bus .spd small, body.bus .mid p { color: #fff; }
     body.bus #lamps { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 330px; } body.bus #hint { top: calc(52px + env(safe-area-inset-top)); padding: 7px 14px; font-size: 14px; max-width: 330px; } body.bus #next { max-width: calc(50vw - 193px); font-size: 19px; line-height: 1.2; } body.bus #doors { top: -70px; } body.bus #doors.run { left: calc(16px + env(safe-area-inset-left)); justify-content: flex-start; }
@@ -154,7 +164,7 @@
 <canvas id="view"></canvas>
 
 <div class="top">
-  <div><span class="badge num" id="way">-</span><small data-bus="다음 정류장">다음 역</small><b id="next">-</b><span id="ev" class="num" hidden></span></div>
+  <div><div class="topl"><button id="bPause" aria-label="운행 멈춤">❚❚</button><span class="badge num" id="way">-</span></div><small data-bus="다음 정류장">다음 역</small><b id="next">-</b><span id="ev" class="num" hidden></span></div>
   <div class="r"><small>정차 위치까지</small><b id="dist" class="num">-</b><small>남은 시간</small><b id="time" class="num">-</b></div>
 </div>
 
@@ -181,6 +191,8 @@
   <div class="box">
     <h1>지하철·버스 운전</h1>
     <p id="about">실제 역간거리와 운행 시간으로 달립니다.</p>
+    <div class="tools"><button id="bInstall" hidden>앱 설치</button><button id="bAlbum" hidden>운행 카드</button><button id="sound">소리 켜짐</button></div>
+    <button id="resume" hidden><span>이어서 운행</span><small id="rAt" class="num"></small><b id="rWay" style="flex-basis:100%"></b></button>
     <button id="today"><span><i>오늘의 노선 <i id="tDay" class="num"></i></i><i id="tRec" class="num"></i></span><b id="tWay"></b></button>
     <div id="lines" class="lines"></div>
     <div id="mode" class="lines"><button data-pro="">쉬운 운전</button><button data-pro="1" data-bus="기사 모드">기관사 모드</button></div>
@@ -206,8 +218,7 @@
       <dt class="pro">출입문 열기</dt><dd class="pro"><kbd>←</kbd> <kbd>→</kbd></dd>
     </dl>
     <button id="start" class="go" disabled>불러오는 중</button>
-    <button id="sound" class="sub">소리 켜짐</button>
-    <p class="credit">지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> <br><a href="https://github.com/effortball-cloud/seoul-subway-driver" target="_blank" rel="noopener">소스 코드</a></p>
+    <p class="credit">지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
   </div>
 </div>
 
@@ -226,6 +237,7 @@
     </dl>
     <div id="cNext" hidden><b id="cNextN"></b><span id="cNextD"></span></div>
     <button id="depart" class="go">출입문 닫고 출발</button>
+    <button id="cHome" class="sub">로비로 나가기</button>
   </div>
 </div>
 
@@ -246,8 +258,38 @@
       <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
     </dl>
     <button id="again" class="go">다시 운행</button>
-    <div class="pair"><button id="bCard">결과 카드</button><button id="bLink">친구에게 도전</button></div>
-    <button id="home" class="sub">노선 고르기</button>
+    <div class="pair"><button id="bCard">운행 카드 공유</button><button id="bLink">친구에게 도전</button></div>
+    <button id="home" class="sub">로비로 나가기</button>
+  </div>
+</div>
+
+<div id="pause" class="sheet" hidden>
+  <div class="box">
+    <span class="badge num" id="pName">-</span>
+    <h1>운행을 멈췄습니다</h1>
+    <p id="pKeep"></p>
+    <button id="pGo" class="go">계속 운행</button>
+    <div class="pair"><button id="pHome">로비로 나가기</button><button id="pAgain">처음부터 다시</button></div>
+    <button id="pSound" class="sub">소리 켜짐</button>
+  </div>
+</div>
+
+<div id="album" class="sheet" hidden>
+  <div class="box">
+    <h1>내 운행 카드</h1>
+    <p>최근 20장이 이 기기에 남습니다. 누르면 친구에게 보낼 수 있습니다.</p>
+    <div id="albumList"></div>
+    <button class="close sub">닫기</button>
+  </div>
+</div>
+
+<div id="setup" class="sheet" hidden>
+  <div class="box">
+    <h1>앱 설치</h1>
+    <p id="setupWhy"></p>
+    <ol id="steps"></ol>
+    <button id="setupGo" class="go">주소 복사</button>
+    <button class="close sub">닫기</button>
   </div>
 </div>
 
@@ -255,9 +297,12 @@
   <div class="box">
     <img id="shot" alt="운행 결과 카드">
     <p id="hold">그림을 길게 눌러도 저장할 수 있습니다</p>
-    <div class="pair"><button id="bSave">저장하거나 보내기</button><button id="bClose">닫기</button></div>
+    <div class="pair"><button id="bSave">저장하거나 보내기</button><button id="bDare">친구에게 도전</button></div>
+    <button class="close sub">닫기</button>
   </div>
 </div>
+
+<div id="toast" role="status" hidden></div>
 
 <script type="module" src="./game.js"></script>
 </body>

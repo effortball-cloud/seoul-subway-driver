@@ -950,12 +950,12 @@ function arrive(err) {
   $('cTime').textContent = `${clock(S.t)} · 기준 ${clock(S.ref)}`;
   $('cRide').textContent = line.bus ? `${Math.round(S.mood)}%` : S.rough ? '급제동 있음' : '좋음'; if (line.bus) $('cFare').textContent = `${S.on}명 타고 ${S.off}명 내림`;
   $('cPro').textContent = S.viol ? `${S.viol}번 어김 -${10 * S.viol}` : '모두 지킴'; $('cPro').className = S.viol ? 'pro rule late' : 'pro rule';
-  $('card').hidden = false;
+  $('card').hidden = false; $('cHome').hidden = lastSeg(); if (!lastSeg()) keep(S.k + 1);
 }
 
 function next() {  // 다음 구간으로. 멈춘 자리의 오차는 그대로 가져간다
   if (line.bus) bus.shift(st[S.i].dist);
-  S.s -= st[S.i].dist; S.i = nx(S.i); S.k++;
+  S.s -= st[S.i].dist; S.i = nx(S.i); S.k++; keep(S.k);
   begin();
 }
 function begin() {
@@ -974,10 +974,22 @@ const lastSeg = () => S.k === S.plan.length - 1;
 const store = {  // 저장이 막힌 브라우저에서도 게임은 돌아간다
   get: k => { try { return +localStorage.getItem(k) || 0; } catch { return 0; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 기록만 안 남는다 */ } },
+  read: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  drop: k => { try { localStorage.removeItem(k); } catch { /* 저장이 막혀 있다 */ } },
 };
+// 끝내지 않고 나간 운행: 역에 설 때마다 여기까지의 기록을 남겨 로비에서 다음 역부터 이어 간다
+const KEEP = ['run', 'seed', 'day', 'total', 'stops', 'combo', 'best', 'good', 'won', 'tried', 'broke', 'log', 'load', 'rode', 'mood'];
+const keep = k => store.set('subway.run', JSON.stringify({ id: line.id, from: +$('from').value, len: +$('len').value, pro: S.pro, k, n: S.plan.length, dare, S: Object.fromEntries(KEEP.map(x => [x, S[x]])) }));
+function kept() {
+  const r = store.read('subway.run'), l = r && LINES.find(l => l.id === r.id);
+  if (!l || !l.st[r.from] || !(r.k > 0 && r.k < r.n) || !Array.isArray(r.S?.log)) return null;
+  r.S.log = r.S.log.map(([n, e]) => [n, e ?? Infinity]);  // 통과한 역의 Infinity 는 null 로 저장된다
+  return r;
+}
 const course = () => `subway.best.${line.id}.${$('from').value}.${$('len').value}${S.pro ? '.pro' : ''}`;
 function finish() {
-  const avg = S.total / S.stops, old = store.get(course());
+  const avg = S.total / S.stops, old = store.get(course()), bg = snap();
+  if (kept()?.S.run === S.run) store.drop('subway.run');
   S.phase = 'end'; $('card').hidden = true; $('end').hidden = false;
   if (S.total > old) store.set(course(), S.total);
   $('eName').textContent = `${line.name} ${st[+$('from').value].name} → ${st[nx(S.i)].name}`;
@@ -993,7 +1005,7 @@ function finish() {
   const d = dared(), friend = d?.score >= 0, gap = friend && S.total - d.score;
   $('eDareN').hidden = $('eDare').hidden = !friend;
   if (friend) { $('eDare').textContent = `${d.score}점${gap > 0 ? `보다 ${gap}점 높음` : gap < 0 ? `보다 ${-gap}점 낮음` : '과 같음'}`; $('eDare').className = gap > 0 ? 'num win' : gap < 0 ? 'num late' : 'num'; }
-  $('bLink').textContent = '친구에게 도전';
+  $('bLink').textContent = '친구에게 도전'; cardOf = saveCard(bg); ui();
 }
 
 // ── 결과 카드와 친구 도전 ──
@@ -1021,33 +1033,58 @@ function saveToday() {
 const runText = n => n > 1 ? ` · ${n}일 연속` : '';
 const cm = e => e === Infinity ? '통과' : e < 1 ? `${Math.round(e * 100)} cm` : `${e.toFixed(1)} m`;
 const home = location.origin + location.pathname;
-async function sendLink() {
-  const url = `${home}#c=${line.id}.${$('from').value}.${$('len').value}.${+S.pro}.${S.seed}.${S.total}`, text = S.day ? `오늘의 노선 ${dayText(S.day)} ${S.total}점 ${S.log.map(([, e]) => e <= 1 ? '🟩' : e <= 3 ? '🟨' : '🟥').join('')}` : `${line.bus ? '버스' : '지하철'} 운전에서 ${S.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
+async function sendLink(b, R = cardOf) {
+  const url = `${home}#c=${R.id}.${R.from}.${R.len}.${+R.pro}.${R.seed}.${R.total}`, text = R.day ? `오늘의 노선 ${dayText(R.day)} ${R.total}점 ${R.log.map(([, e]) => e <= 1 ? '🟩' : e <= 3 ? '🟨' : '🟥').join('')}` : `${R.bus ? '버스' : '지하철'} 운전에서 ${R.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, text, url }).catch(() => {});  // 보내기 창을 닫은 것은 오류가 아니다
-  try { await navigator.clipboard.writeText(S.day ? `${text}\n${url}` : url); $('bLink').textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); }
+  try { await navigator.clipboard.writeText(R.day ? `${text}\n${url}` : url); b.textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); }
 }
-function drawCard() {  // 1080×1350 그림. 배경은 마지막 역에 서 있는 지금 화면
+function snap() {  // 마지막 역에 서 있는 지금 화면. 카드 배경으로 쓴다
+  const W = 1080, H = 1350, c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  draw(); const v = renderer.domElement, k = Math.max(W / v.width, H / v.height); c.getContext('2d').drawImage(v, (W - v.width * k) / 2, (H - v.height * k) / 2, v.width * k, v.height * k);
+  return c;
+}
+// 운행 카드 보관함: 서버 없이 이 기기에만 최근 것부터 남긴다. 배경 그림은 줄여서 카드마다 따로 둔다
+const CARDS = 20; let cardOf;
+const album = () => { const a = store.read('subway.cards'); return Array.isArray(a) ? a.map(c => ({ ...c, log: c.log.map(([n, e]) => [n, e ?? Infinity]) })) : []; };
+function saveCard(bg) {
+  const R = { t: Date.now(), id: line.id, name: line.name, color: C, bus: !!line.bus, pro: S.pro, from: +$('from').value, len: +$('len').value, way: [st[+$('from').value].name, st[nx(S.i)].name], grade: $('eGrade').textContent, seed: S.seed, total: S.total, good: S.good, stops: S.stops, day: S.day, streak: S.day ? record().streak : 0, rode: S.rode, mood: S.mood, log: S.log };
+  const all = [R, ...album()]; for (const c of all.splice(CARDS)) store.drop(`subway.bg.${c.t}`);
+  store.set('subway.cards', JSON.stringify(all));
+  const s = Object.assign(document.createElement('canvas'), { width: 432, height: 540 }); s.getContext('2d').drawImage(bg, 0, 0, 432, 540); store.set(`subway.bg.${R.t}`, s.toDataURL('image/jpeg', 0.6));
+  return Object.assign(R, { bg });
+}
+async function drawCard(R = cardOf) {  // 1080×1350 그림
   const W = 1080, H = 1350, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H;
   const F = (w, px) => { g.font = `${w} ${px}px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`; };
   const put = (t, x, y, color = '#fff', align = 'left', max) => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y, max); };
-  draw(); const v = renderer.domElement, k = Math.max(W / v.width, H / v.height); g.drawImage(v, (W - v.width * k) / 2, (H - v.height * k) / 2, v.width * k, v.height * k);
-  shade(g, 0, 0, W, H, true, [0, 'rgba(8,10,12,0.5)'], [0.45, 'rgba(8,10,12,0.62)'], [1, 'rgba(8,10,12,0.92)']); box(g, C, 0, 0, W, 18);
-  F(800, 38); if (S.day && record().streak > 1) put(`${record().streak}일 연속`, W - 80, 122, '#ffb020', 'right'); put(`${S.day ? `오늘의 노선 ${dayText(S.day)}  ` : ''}${line.name}${S.pro ? line.bus ? ' 기사 모드' : ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
-  F(800, 64); put(`${st[+$('from').value].name} → ${st[nx(S.i)].name}`, 80, 204, '#fff', 'left', W - 160);
-  F(900, 330); put($('eGrade').textContent, 70, 530, '#ffb020');
-  F(800, 120); put(`${S.total}점`, W - 80, 440, '#fff', 'right'); F(700, 38); put(`정위치 ${S.good} / ${S.stops}`, W - 80, 508, '#aeb6bf', 'right'); if (line.bus) put(`모신 손님 ${S.rode}명 · 만족도 ${Math.round(S.mood)}%`, W - 80, 560, '#aeb6bf', 'right');
-  const top = [...S.log].sort((a, b) => a[1] - b[1])[0], rows = S.log.length > 5 ? [...S.log].sort((a, b) => a[1] - b[1]).slice(0, 5) : S.log;
+  let bg = R.bg; if (!bg) try { bg = new Image(); bg.src = localStorage.getItem(`subway.bg.${R.t}`) ?? ''; await bg.decode(); } catch { bg = null; }
+  box(g, '#1b1f24', 0, 0, W, H); if (bg) g.drawImage(bg, 0, 0, W, H);
+  shade(g, 0, 0, W, H, true, [0, 'rgba(8,10,12,0.5)'], [0.45, 'rgba(8,10,12,0.62)'], [1, 'rgba(8,10,12,0.92)']); box(g, R.color, 0, 0, W, 18);
+  F(800, 38); if (R.streak > 1) put(`${R.streak}일 연속`, W - 80, 122, '#ffb020', 'right'); put(`${R.day ? `오늘의 노선 ${dayText(R.day)}  ` : ''}${R.name}${R.pro ? R.bus ? ' 기사 모드' : ' 기관사 모드' : ''}`, 80, 122, '#d6dbe0');
+  F(800, 64); put(R.way.join(' → '), 80, 204, '#fff', 'left', W - 160);
+  F(900, 330); put(R.grade, 70, 530, '#ffb020');
+  F(800, 120); put(`${R.total}점`, W - 80, 440, '#fff', 'right'); F(700, 38); put(`정위치 ${R.good} / ${R.stops}`, W - 80, 508, '#aeb6bf', 'right'); if (R.bus) put(`모신 손님 ${R.rode}명 · 만족도 ${Math.round(R.mood)}%`, W - 80, 560, '#aeb6bf', 'right');
+  const top = [...R.log].sort((a, b) => a[1] - b[1])[0], rows = R.log.length > 5 ? [...R.log].sort((a, b) => a[1] - b[1]).slice(0, 5) : R.log;
   g.fillStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.roundRect(80, 600, W - 160, 190, 28); g.fill();
-  F(700, 36); put(`가장 정확히 세운 ${line.bus ? '정류장' : '역'}`, 120, 662, '#aeb6bf'); F(800, 76); put(top[0], 120, 750, '#fff', 'left', 520); put(cm(top[1]), W - 120, 750, '#3ddc84', 'right');
+  F(700, 36); put(`가장 정확히 세운 ${R.bus ? '정류장' : '역'}`, 120, 662, '#aeb6bf'); F(800, 76); put(top[0], 120, 750, '#fff', 'left', 520); put(cm(top[1]), W - 120, 750, '#3ddc84', 'right');
   rows.forEach(([n, e], j) => { const y = 862 + j * 70; F(700, 42); put(n, 120, y, '#e3e7eb', 'left', 560); put(cm(e), W - 120, y, e <= 1 ? '#3ddc84' : e <= 3 ? '#fff' : '#ff6b6b', 'right'); });
   box(g, 'rgba(255,255,255,0.15)', 80, 1210, W - 160, 2); F(800, 38); put(document.title, 80, 1272); F(600, 28); put(home.replace(/^https?:\/\/|\/$/g, ''), 80, 1314, '#aeb6bf');
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
 }
 let cardFile;
-async function openCard() {
-  const b = await drawCard(); if (!b) return;
-  cardFile = new File([b], line.bus ? 'bus-result.jpg' : 'subway-result.jpg', { type: 'image/jpeg' });
-  URL.revokeObjectURL($('shot').src); $('shot').src = URL.createObjectURL(b); $('cardView').hidden = false;
+async function openCard(R) {
+  const b = await drawCard(R); if (!b) return;
+  cardOf = R; $('bDare').textContent = '친구에게 도전';
+  cardFile = new File([b], R.bus ? 'bus-result.jpg' : 'subway-result.jpg', { type: 'image/jpeg' });
+  URL.revokeObjectURL($('shot').src); $('shot').src = URL.createObjectURL(b); $('cardView').hidden = false; ui();
+}
+function openAlbum() {
+  $('albumList').replaceChildren(...album().map(R => {
+    const b = document.createElement('button'), add = (tag, t) => b.appendChild(Object.assign(document.createElement(tag), { textContent: t })), d = new Date(R.t);
+    b.style.setProperty('--line', R.color); add('b', R.grade); add('span', `${R.name} ${R.way.join(' → ')}`); add('small', `${d.getMonth() + 1}월 ${d.getDate()}일${R.day ? ' 오늘의 노선' : ''}`); add('i', `${R.total}점`).className = 'num'; b.onclick = () => openCard(R);
+    return b;
+  }));
+  $('album').hidden = false; ui();
 }
 function sendCard() {
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [cardFile] })) return navigator.share({ files: [cardFile] }).catch(() => {});
@@ -1061,19 +1098,66 @@ function depart() {
   S.phase = 'doors'; S.wait = DOOR_WAIT;
   if (snd) departSnd(snd, snd.c.currentTime);
 }
-function start() {
+function unlock() {  // 누른 순간에 만들어야 소리가 풀린다. 녹음 풀기는 그 뒤에
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!S.sound || !AC || ctx) return;
+  ctx = new AC();
+  sndFiles.then(abs => Promise.all(abs.map(ab => ctx.decodeAudioData(ab.slice(0))))).then(bufs => { snd = makeSound(ctx, Object.fromEntries(SND.map((n, k) => [n, bufs[k]]))); }).catch(e => console.warn('주행음을 못 불러왔습니다', e));
+}
+async function resume() {  // 나갔던 운행을 다음 역부터 잇는다
+  const r = kept(); if (!r) return best();
+  unlock(); const k = LINES.findIndex(l => l.id === r.id); dare = r.dare; S.pro = r.pro; await pick(k);
+  if (want !== k || !GEO[r.id]) return;
+  $('from').value = r.from; $('len').value = r.len; start(r);
+}
+function start(r) {
   if ($('start').disabled) return;
   if (!GEO[LINES[want].id]) return pick(want);  // 지도 받기에 실패한 뒤 다시 누른 것
   const i = +$('from').value, rest = line.loop ? N : N - 1 - i;
-  Object.assign(S, { i, s: 0, v: 0, a: 0, notch: -4, total: 0, stops: 0, k: 0, combo: 0, best: 0, good: 0, won: 0, tried: 0, broke: 0, log: [], phase: 'run' });
+  store.set('subway.last', JSON.stringify({ id: line.id, from: i, len: +$('len').value }));
+  Object.assign(S, { i, paused: false, run: Date.now(), s: 0, v: 0, a: 0, notch: -4, total: 0, stops: 0, k: 0, combo: 0, best: 0, good: 0, won: 0, tried: 0, broke: 0, log: [], phase: 'run' });
   if (line.bus) bus.reset();
-  S.day = isToday(); S.seed = dared()?.seed ?? (Math.random() * 1e9 | 0); S.plan = makePlan(i, Math.min(+$('len').value || rest, rest), S.seed);
-  begin(); $('menu').hidden = $('end').hidden = true;
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (S.sound && AC && !ctx) {  // 누른 순간에 만들어야 소리가 풀린다. 녹음 풀기는 그 뒤에
-    ctx = new AC();
-    sndFiles.then(abs => Promise.all(abs.map(ab => ctx.decodeAudioData(ab.slice(0))))).then(bufs => { snd = makeSound(ctx, Object.fromEntries(SND.map((n, k) => [n, bufs[k]]))); }).catch(e => console.warn('주행음을 못 불러왔습니다', e));
-  }
+  S.day = isToday(); S.seed = dared()?.seed ?? (Math.random() * 1e9 | 0); if (r) Object.assign(S, r.S, { k: r.k, i: (i + r.k) % N });
+  S.plan = makePlan(i, Math.min(+$('len').value || rest, rest), S.seed);
+  begin(); for (const id of ['menu', 'end', 'card', 'pause']) $(id).hidden = true;
+  unlock(); ui();
+}
+
+// ── 멈춤, 로비, 뒤로가기 ──
+const rolling = () => ['run', 'open', 'doors', 'late'].includes(S.phase);
+function pause(on = true) {
+  if (on && !rolling()) return;
+  S.paused = on; for (const k in bus.hold) bus.hold[k] = false;
+  const r = on && kept(); if (on) { $('pName').textContent = `${line.name} ${S.k + 1}/${S.plan.length}`; $('pKeep').textContent = r?.S.run === S.run ? `로비로 나가도 ${st[S.i].name}부터 이어서 운행할 수 있습니다` : `첫 ${line.bus ? '정류장' : '역'}에 서기 전에 나가면 이 운행은 남지 않습니다`; }
+  $('pause').hidden = !on; if (on) $('pGo').focus(); ui();  // 엔터로 바로 이어 간다
+}
+function lobby() {
+  say([]); for (const id of ['end', 'card', 'pause', 'cardView']) $(id).hidden = true; $('menu').hidden = false; Object.assign(S, { phase: 'menu', paused: false, v: 0, a: 0 }); best(); ui();
+}
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').hidden = true; }, 2500); }
+// 뒤로가기 한 번에 화면 한 겹씩만 물러난다. 방문 기록을 지금 화면 깊이만큼 쌓아 두고, 다 쓰면 그다음 뒤로가기에 닫힌다
+const LAYERS = ['cardView', 'setup', 'album'], top = () => LAYERS.find(id => !$(id).hidden);
+let depth = history.state?.d ?? 0, skip = false, lock;
+function trail() {
+  if (skip) return;
+  const want = (S.phase === 'menu' ? 1 : S.phase === 'end' || S.paused ? 2 : 3) + LAYERS.filter(id => !$(id).hidden).length;
+  if (depth > want) { skip = true; history.go(want - depth); }
+  while (depth < want) history.pushState({ d: ++depth }, '');
+}
+function back() {
+  if (top()) $(top()).hidden = true;
+  else if (S.paused || S.phase === 'end') return lobby();
+  else if (rolling()) return pause();
+  else if (S.phase === 'dwell') return lastSeg() ? finish() : lobby();
+  else return toast('한 번 더 누르면 게임을 닫습니다');  // 다시 화면을 누르면 방문 기록을 새로 쌓는다
+  ui();
+}
+addEventListener('popstate', e => { depth = e.state?.d ?? 0; if (skip) { skip = false; trail(); } else back(); });
+document.addEventListener('click', () => trail());
+function ui() {  // 화면이 바뀔 때마다: 소리, 방문 기록, 운행 중 화면 꺼짐 막기
+  wake(); trail();
+  const on = S.phase !== 'menu' && S.phase !== 'end' && !S.paused;
+  if (on && !lock) { lock = navigator.wakeLock?.request('screen').catch(() => null); lock?.then(l => { if (l) l.onrelease = () => { lock = null; }; else lock = null; }); } else if (!on) lock?.then(l => l?.release());
 }
 function notch(d) {
   if (S.phase !== 'run' || line.bus) return;
@@ -1141,8 +1225,8 @@ const arriveSnd = (sn, t, open) => { hiss(sn, t); if (open) shot(sn, 'open', t +
 const departSnd = (sn, t) => { say([line.bus ? '3217/doors' : 'ko-close']); chime(sn, t + 1.6); shot(sn, 'close', t + 2.6, DOOR_VOL); };  // 방송 → 알림음 → 문 닫힘
 let snd, ctx;
 const air = () => { if (snd) hiss(snd, snd.c.currentTime); };
-const wake = () => { if (ctx) ctx[S.sound && !document.hidden ? 'resume' : 'suspend'](); };
-addEventListener('visibilitychange', wake);
+const wake = () => { if (ctx) ctx[S.sound && !document.hidden && !S.paused ? 'resume' : 'suspend'](); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); wake(); });  // 전화가 오거나 다른 앱을 열면 멈춰 둔다
 
 // ── 안내방송: 미리 만든 합성음 조각(snd/say, make_say.py)을 이어 튼다 ──
 const slug = s => s.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1171,6 +1255,8 @@ $('notches').innerHTML = LABEL.map((l, k) => `<i class="${k === 0 ? 'eb' : k ===
 const cells = [...$('notches').children];
 $('lines').innerHTML = LINES.map((l, k) => `<button data-k="${k}" style="--line:${l.color}">${l.name}</button>`).join('');
 const best = () => {
+  const run = kept(), n = album().length; $('resume').hidden = !run; if (run) { const l = LINES.find(l => l.id === run.id); $('rWay').textContent = `${l.name} ${l.st[(run.from + run.k) % l.st.length].name}부터`; $('rAt').textContent = `${run.k}/${run.n} · ${run.S.total}점`; $('resume').style.setProperty('--line', l.color); }
+  $('bAlbum').hidden = !n; $('bAlbum').textContent = `운행 카드 ${n}`;
   const t = daily(), r = record(), { st, name } = LINES[t.k]; if (dare?.day && dare.day !== t.day) dare = null;  // 켜 둔 채 날이 바뀌었다
   $('tDay').textContent = dayText(t.day); $('tWay').textContent = `${name} ${st[t.from].name} → ${st[(t.from + 5) % st.length].name}`; $('today').style.setProperty('--line', LINES[t.k].color);
   $('tRec').textContent = r.day === t.day ? `최고 ${r.best}점${runText(r.streak)}` : r.day === t.day - 1 ? `${r.streak}일 연속` : ''; $('today').setAttribute('aria-pressed', !!isToday());
@@ -1281,7 +1367,7 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   if (!line) return;  // 첫 노선 지도를 아직 못 받았다
-  step(Math.min(0.05, (now - last) / 1000)); last = now;
+  if (!S.paused) step(Math.min(0.05, (now - last) / 1000)); last = now;
   if (snd) drive(snd, snd.c.currentTime);
   draw();
 }
@@ -1290,6 +1376,8 @@ const PEDAL = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arro
 addEventListener('keyup', e => { if (line?.bus && PEDAL[e.code]) bus.press(PEDAL[e.code], false); });
 addEventListener('blur', () => { for (const k in bus.hold) bus.hold[k] = false; });
 addEventListener('keydown', e => {
+  if (e.code === 'Escape' && (S.paused || S.phase !== 'menu' || top())) { e.preventDefault(); return S.paused ? pause(false) : back(); }
+  if (S.paused || top()) return;
   if (line?.bus && (S.phase === 'run' || S.phase === 'open' || S.phase === 'doors' || S.phase === 'late') && (PEDAL[e.code] || e.key === 'Enter')) {
     e.preventDefault(); if (e.repeat) return;
     return PEDAL[e.code] ? bus.press(PEDAL[e.code], true) : bus.door();
@@ -1301,8 +1389,7 @@ addEventListener('keydown', e => {
   else if (S.phase === 'open' && e.key === 'ArrowRight') door('right');
   else if (S.pro && S.phase === 'run' && e.code === 'KeyH') { if (!e.repeat) horn(); }
   else if (e.key === 'Enter' && S.phase === 'dwell') depart();
-  else if (e.key === 'Escape' && !$('cardView').hidden) $('cardView').hidden = true;
-  else if (e.key === 'Enter' && $('cardView').hidden && (S.phase === 'menu' || S.phase === 'end') && e.target.tagName !== 'BUTTON') start();
+  else if (e.key === 'Enter' && (S.phase === 'menu' || S.phase === 'end') && e.target.tagName !== 'BUTTON') start();
   else return;
   e.preventDefault();
 });
@@ -1321,21 +1408,26 @@ for (const [id, key] of [['bUp', 'up'], ['bDown', 'down'], ['bEb', 'hard'], ['sL
 }
 // 손을 뗄 때 듣는다. click 은 다른 손가락이 브레이크를 누르고 있으면 오지 않는다. click 은 키보드와 화면 읽기에서 온 것(detail 0)만 받는다
 const release = (id, fn) => { $(id).addEventListener('pointerup', fn); $(id).addEventListener('click', e => { if (!e.detail) fn(); }); };
-release('dL', () => door('left')); release('dR', () => line.bus ? bus.door() : door('right')); release('depart', depart);
-$('start').onclick = $('again').onclick = start;
-$('home').onclick = () => { say([]); $('end').hidden = true; $('menu').hidden = false; S.phase = 'menu'; best(); };
+release('dL', () => door('left')); release('dR', () => line.bus ? bus.door() : door('right')); release('depart', depart); release('bPause', () => pause());
+$('start').onclick = $('again').onclick = $('pAgain').onclick = () => start(); $('resume').onclick = resume;
+$('home').onclick = $('pHome').onclick = $('cHome').onclick = lobby; $('pGo').onclick = () => pause(false);
 $('lines').onclick = e => { if (e.target.dataset.k) pick(+e.target.dataset.k); };
 $('mode').onclick = e => { if (e.target.tagName === 'BUTTON') { setMode(!!e.target.dataset.pro); store.set('subway.pro', +S.pro); best(); } };
 $('today').onclick = () => { dare = daily(); S.pro = dare.pro; pick(dare.k); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.phase === 'menu') best(); });
 $('from').onchange = $('len').onchange = best;
-$('bLink').onclick = sendLink; $('bCard').onclick = openCard; $('bSave').onclick = sendCard; $('bClose').onclick = () => { $('cardView').hidden = true; };
+$('bLink').onclick = $('bDare').onclick = e => sendLink(e.target); $('bCard').onclick = () => openCard(cardOf); $('bSave').onclick = sendCard; $('bAlbum').onclick = openAlbum;
+for (const b of document.querySelectorAll('.close')) b.onclick = back;
 addEventListener('hashchange', () => location.reload());  // 열린 채로 다른 도전 링크를 누른 경우
-$('sound').onclick = () => { say([]); S.sound = !S.sound; wake(); $('sound').textContent = `소리 ${S.sound ? '켜짐' : '꺼짐'}`; };
+const showSound = () => { $('sound').textContent = $('pSound').textContent = `소리 ${S.sound ? '켜짐' : '꺼짐'}`; };
+$('sound').onclick = $('pSound').onclick = () => { say([]); S.sound = !S.sound; store.set('subway.mute', +!S.sound); if (S.phase !== 'menu') unlock(); wake(); showSound(); };
+S.sound = !store.get('subway.mute'); showSound();
 
 const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, depart, next, finish, lastSeg, swarm, SBOX, SCYL, solid, within, get orig() { return orig; },
   rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, get POST() { return POST; }, get world() { return world; }, get geo() { return geo; }, get line() { return line; }, get st() { return st; }, get flashText() { return flashText; }, get flashUntil() { return flashUntil; } });
-setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : LINES.findIndex(l => l.id === 2));  // 처음에는 지도가 가벼운 2호선
+const past = store.read('subway.last'), was = dare ? -1 : LINES.findIndex(l => l.id === past?.id);
+setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : was >= 0 ? was : LINES.findIndex(l => l.id === 2));  // 지난번 코스. 처음에는 지도가 가벼운 2호선
+if (was >= 0 && want === was && $('from').options[past.from]) { $('from').value = past.from; $('len').value = past.len === 0 ? 0 : 5; best(); }
 [...Object.values(T), ...Object.values(M).map(m => m.map)].forEach(t => t && t.isTexture && renderer.initTexture(t)); renderer.compile(scene, camera);  // 처음 지상으로 나올 때 멈칫하지 않게 미리 올린다
 requestAnimationFrame(frame);
-window.game = { S, bus, camera, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, daily, today, saveToday, best, drawCard, sendLink, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용
+window.game = { S, bus, camera, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, daily, today, saveToday, best, drawCard, sendLink, album, kept, pause, lobby, resume, get depth() { return depth; }, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용

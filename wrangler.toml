@@ -1,0 +1,8 @@
+# 공개 주소 배포: npx wrangler deploy (이 폴더에서)
+name = "seoul-driver"
+compatibility_date = "2026-11-01"
+workers_dev = true
+send_metrics = false
+
+[assets]
+directory = "./game"

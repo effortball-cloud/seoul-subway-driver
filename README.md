@@ -2,7 +2,7 @@
 
 서울 지하철 1~4호선과 경의중앙선, 시내버스 3217번·144번·2211번을 운전석에서 모는 웹 게임입니다. 설치 없이 폰과 PC 브라우저에서 열립니다.
 
-**바로 하기: https://effortball-cloud.github.io/seoul-subway-driver/**
+**바로 하기: https://seoul-driver.hwarang-app.workers.dev/**
 
 A browser game where you drive Seoul Subway Lines 1–4, the Gyeongui-Jungang Line and city buses 3217, 144 and 2211, built with three.js on real station distances and OpenStreetMap data. No install, no build step.
 
@@ -10,10 +10,14 @@ A browser game where you drive Seoul Subway Lines 1–4, the Gyeongui-Jungang Li
 
 ### 폰에 앱처럼 두기
 
-- 아이폰: 사파리에서 열고 공유 → 홈 화면에 추가
-- 안드로이드: 크롬에서 열고 메뉴(⋮) → 홈 화면에 추가
+첫 화면의 **앱 설치**를 누릅니다. 안드로이드와 PC 크롬에서는 설치 창이 뜨고 아이폰에서는 홈 화면에 추가하는 순서를 알려 줍니다. 한 번 달린 노선은 인터넷이 없어도 열립니다.
 
-홈 화면 아이콘으로 열면 주소창 없이 열립니다. 인터넷 연결은 필요합니다.
+### 멈춤과 운행 카드
+
+- 왼쪽 위 ❚❚이나 뒤로가기(PC는 Esc)를 누르면 운행이 멈춥니다. 다른 앱을 열어도 멈춥니다
+- 로비로 나가도 마지막으로 선 역까지의 기록이 남아 **이어서 운행**할 수 있습니다
+- 끝낸 운행은 카드로 남습니다. **운행 카드**에서 그림이나 도전 링크로 친구에게 보낼 수 있습니다
+- 기록은 서버 없이 그 기기의 브라우저에만 남습니다. 카드는 최근 20장까지 보관합니다
 
 ## 지하철 조작
 
