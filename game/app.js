@@ -11,7 +11,11 @@
     history.replaceState(null, '', location.pathname + location.hash);
   }
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.warn('오프라인 저장을 못 켰습니다', e));
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(e => console.warn('오프라인 저장을 못 켰습니다', e));
+    // 처음 온 날은 저장이 켜지기 전에 받은 파일이 빠진다. 켜지는 순간 그것들을 한 번 더 불러 저장한다
+    if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { for (const u of new Set(['./', ...performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin))])) fetch(u).catch(() => {}); }, { once: true });
+  }
 
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const inApp = /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//.test(ua), installed = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
