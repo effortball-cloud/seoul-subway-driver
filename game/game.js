@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LINES } from './data.js';
-import { PEAKS, TOWERS } from './data_extra.js';
+import { PEAKS, TOWERS, GATES } from './data_extra.js';
+import gates from './gate.js';
 import { BUSES } from './data_bus.js';
 import makeBus from './bus.js';
 LINES.push(...BUSES);
@@ -375,7 +376,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
   add(M.grass, -8, lawn);
 
   // 길: 폭은 도로 등급으로 어림. 다리는 띄운다(4호선 동작대교는 선로 바로 옆이 차도)
-  const lane = bag(), road = bag(), over = bag(), side = bag(), autos = [];
+  const lane = bag(), road = bag(), over = bag(), side = bag(), autos = [], post = [];
   const roads = geo.r.filter(a => seen(a, 2)).map(([w, br, ...a]) => {
     const P = pairs(a).flatMap((p, i, v) => { if (!i) return [p]; const q = v[i - 1], n = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / (br ? 20 : 60)); return Array.from({ length: n }, (_, k) => [q[0] + (p[0] - q[0]) * (k + 1) / n, q[1] + (p[1] - q[1]) * (k + 1) / n]); });
     let len = 0; return { w, br, P, S: P.map((p, i) => len += i ? Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), len };
@@ -386,10 +387,21 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
     if (!geo.high) { if (o.len > 150) o.Y = o.S.map(() => line.id === 4 && gap(...o.P[o.P.length >> 1]) < 40 ? -1.4 : -5); continue; }
     const c = o.P.map(p => closest(...p)), k = c.reduce((m, v, i) => v[0] < c[m][0] ? i : m, 0);
     const ground = spanOf(OPEN, c[k][1]) && !spanOf(HIGH, c[k][1]), way = o.P.map((p, i) => { const [ax, ay] = track(c[i][1] - 5), [bx, by] = track(c[i][1] + 5), l = Math.hypot(bx - ax, by - ay); return [(by - ay) / l, (ax - bx) / l, ((p[0] - ax) * (by - ay) - (p[1] - ay) * (bx - ax)) / l]; });  // 선로 오른쪽 방향과 선로에서 오른쪽으로 떨어진 거리
-    if (ground && c[k][0] < 16 && [-1, 1].every(e => way.some((v, i) => c[i][0] < 50 && v[2] * e > 6))) { climb(o, o.S[k], 10); o.Y = o.Y.map((y, i) => Math.max(y, 8 - 0.2 * Math.max(0, c[i][0] - 24))); continue; }  // 비스듬히 넘는 길은 선로를 벗어날 때까지 높게 둔다
+    if (ground && c[k][0] < 16 && (o.br === 2 || [-1, 1].every(e => way.some((v, i) => c[i][0] < 50 && v[2] * e > 6)))) {
+      const foot = o.br === 2, top = foot ? 7 : 10; climb(o, o.S[k], top);
+      o.Y = o.Y.map((y, i) => foot || line.bus && o.len > 480 && o.w !== 8 ? Math.max(top, rise(...o.P[i]) + 1) : Math.max(y, 8 - 0.2 * Math.max(0, c[i][0] - 24)));  // 비스듬히 넘는 길은 선로를 벗어날 때까지 높게 둔다. 육교와 버스길 위의 긴 고가는 끝까지 같은 높이로 두고 진출입로(폭 8)는 내린다
+      if (foot) for (const j of ends(o)) {  // 육교 계단: 끝에서 길과 나란히 내려온다
+        const [x, y] = o.P[j], [nx, ny] = way[j], h = rise(x, y), high = o.Y[j] - h, l = high * 1.7, at = (e, v, q) => [x + nx * e - ny * l * v, h + high * (1 - v) + q, y + ny * e + nx * l * v]; if (c[j][0] > 50 || high < 3) continue;
+        quad(over, [...at(-1.5, 0, 0), 0, 0], [...at(1.5, 0, 0), 0.2, 0], [...at(1.5, 1, 0), 0.2, 1], [...at(-1.5, 1, 0), 0, 1]);
+        for (const e of [-1.5, 1.5]) quad(side, [...at(e, 0, 0.9), 0, 0.13], [...at(e, 1, 0.9), l / 8, 0.13], [...at(e, 1, -0.3), l / 8, 0], [...at(e, 0, -0.3), 0, 0]);
+      }
+      continue;
+    }
     if (o.len > 150) o.Y = o.P.map((p, i) => c[i][0] > 60 ? rise(...p) + 7 : spanOf(HIGH, c[i][1]) ? Math.min(-5, rise(...p) + 7) : Math.max(7.6, rise(...p) + 7));  // 고가 선로 옆에서는 그 밑으로, 터널과 땅 위 선로 옆에서는 천장(5.2)과 전선보다 위로
     if (ground || ![-1, 1].every(e => way.some((v, i) => c[i][0] < 50 && spanOf(OPEN, c[i][1]) && v[2] * e > 6))) o.P = o.P.map((p, i) => { const [nx, ny, d] = way[i], m = o.w / 2 + 12 - Math.abs(d); return c[i][0] < 50 && m > 0 && (ground || spanOf(OPEN, c[i][1])) ? [p[0] + nx * m * Math.sign(d || 1), p[1] + ny * m * Math.sign(d || 1)] : p; });  // 나란한 고가도로가 선로에 겹치지 않게 민다
   }
+  const leg = (o, d) => { let i = 1; while (o.S[i] < d) i++; const k = (d - o.S[i - 1]) / (o.S[i] - o.S[i - 1]), at = a => a[i - 1] + (a[i] - a[i - 1]) * k; return [at(o.P.map(p => p[0])), at(o.P.map(p => p[1])), at(o.Y)]; };
+  if (line.bus) for (const o of roads) if (o.br && o.Y) for (let d = 8; d < o.len; d += o.br === 2 ? 14 : 34) { const [x, y, z] = leg(o, d), h = rise(x, y); if (z - h > 4 && gap(x, y) > ROOM / 2 + 1) post.push([x, (z + h) / 2 - 0.5, -y, 0, o.br === 2 ? 0.6 : 2, z - h - 1, o.br === 2 ? 0.6 : 2, 0xa9a8a2]); }  // 고가를 받치는 기둥. 자리는 어림
   for (let t = 0; t < 2; t++) for (const o of roads) if (!o.br) for (const k of ends(o)) { const v = lift.get(o.P[k].join()); if (v > rise(...o.P[k]) + 0.5) climb(o, o.S[k], v); }
   for (const { w, br, P, S, len, Y } of roads) {
     const big = w >= 9, H = P.map(p => rise(...p)), T = P.map((p, i) => Y && Y[i] > H[i] + 0.3 ? Y[i] : H[i]);
@@ -409,7 +421,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
     }
   }
   // 골목: 전봇대와 전깃줄, 세워 둔 차. 자리는 어림
-  const gear = [], tube = [], cable = [];
+  const gear = [], tube = post, cable = [];
   for (const { w, br, P, S, len } of roads) if (w < 9 && !br && len > 40) {
     let was = null;
     for (let d = 8; d < len - 4; d += 30) {
@@ -422,7 +434,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
     }
   }
   for (const P of waters) if (!rivers.has(P) && area(P) > 200) P.forEach(([ax, ay], i) => {  // 개천 둑의 난간벽
-    const [bx, by] = P[(i + 1) % P.length], x = (ax + bx) / 2, y = (ay + by) / 2, d = gap(x, y); if (d < 26 || d > 100) return;
+    const [bx, by] = P[(i + 1) % P.length], x = (ax + bx) / 2, y = (ay + by) / 2, d = Math.min(...[0, 0.25, 0.5, 0.75, 1].map(k => gap(ax + (bx - ax) * k, ay + (by - ay) * k))); if (d < 26 || d > 100) return;
     const h = [rise(ax, ay), rise(bx, by)], l = Math.hypot(bx - ax, by - ay); quad(side, [ax, h[0] - 0.2, ay, 0, 0], [bx, h[1] - 0.2, by, l / 8, 0], [bx, h[1] + 0.9, by, l / 8, 0.13], [ax, h[0] + 0.9, ay, 0, 0.13]);
   });
   solid.clear(); solid.big = [];  // 큰 강은 칸을 다 칠하면 몇 초가 걸려 모양째로 들고 있는다
@@ -464,6 +476,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
   // 건물: 바닥 모양은 지도 그대로, 높이는 층수가 적힌 것만 실제. 1.2 km 칸으로 나눠 안 보이는 칸은 건너뛴다
   const SIZE = [[16.3, 17.4], [21.8, 16], [13.1, 10.8], [10.4, 8.7], VILLA], BAY = [2, 1, 3, 4, VILLA[2]], FLOOR = [6, 4, 3, 3, VILLA[3]], bins = new Map(), shops = bag(), plates = bag(); let dong = 0;  // 그림 한 장의 [가로, 세로] m 와 그 안의 칸·층 수
   for (const [h, sort, ...a] of homes) {
+    if (line.bus && GATES.some(([x, y]) => within(pairs(a, 0.1), x, y))) continue;  // 성문은 따로 세운다
     const kind = sort === 3 && Math.abs(a[0] * 7 + a[1]) % 10 < 4 ? 4 : sort; let P = pairs(a, 0.1);  // 벽돌집 열에 넷은 돌로 마감한 빌라로 그린다 if (THREE.ShapeUtils.area(P.map(p => new THREE.Vector2(...p))) < 0) P = P.reverse();
     const y = Math.min(...P.map(p => rise(...p))), key = `${Math.floor(P[0][0] / 1200)},${Math.floor(P[0][1] / 1200)}`; if (!bins.has(key)) bins.set(key, [bag(), bag(), bag(), bag(), bag(), bag()]);
     const B = bins.get(key), [tw, th] = SIZE[kind], v1 = Math.max(1, Math.round(h / th * FLOOR[kind])) / FLOOR[kind], t = 0.82 + r() * 0.26, warm = (r() - 0.5) * 0.1, tint = [t + warm, t, t - warm], off = Math.floor(r() * BAY[kind]) / BAY[kind];
@@ -501,6 +514,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
     }
   }
   for (const B of bins.values()) { const n = town.children.length; B.forEach((b, k) => add(M.walls[k] ?? M.roof, 0, b)); for (const o of town.children.slice(n)) o.userData.spot = 2600; }
+  if (line.bus) gates({ mat, tex, box }, { add, bag, quad, rise, gap });
   add(M.store, 0, shops); add(M.plate, 0, plates); spread(gear, 2, 450, v => swarm(town, SBOX, v)); spread(tube, 2, 600, v => swarm(town, SCYL, v));
   const wires = new THREE.BufferGeometry(); wires.setAttribute('position', new THREE.Float32BufferAttribute(cable, 3)); town.add(new THREE.LineSegments(wires, M.cable));
 }
@@ -1018,7 +1032,7 @@ const dared = () => dare && want === dare.k && +$('from').value === dare.from &&
 // ── 오늘의 노선: 한국 날짜로 코스와 임무를 정해 서버 없이도 모두 같다. 점수 없는 도전으로 다룬다 ──
 const today = () => Math.floor((Date.now() + 324e5) / 864e5), dayText = d => { const t = new Date(d * 864e5); return `${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일`; };
 function daily(day = today()) {
-  const k = day * 5 % LINES.length, { st, loop } = LINES[k], r = rng(day);  // shortcut: 5칸씩 건너 지하철과 버스가 번갈아 나온다. 노선 수가 5의 배수가 되면 다른 수로 바꾼다
+  const h = day >> 1, k = day % 2 ? 5 + h % 5 : (h + 2) % 5, { st, loop } = LINES[k], r = rng(day);  // shortcut: 하루는 지하철 다섯 노선, 하루는 버스 다섯 노선에서 차례로 고른다. 노선이 늘면 5를 바꾼다. +2 는 노선을 늘린 날(12월 29일)의 코스가 바뀌지 않게 맞춘 것
   const from = st.map((_, i) => i).filter(i => (loop || i + 5 < st.length) && Array.from({ length: 5 }, (_, j) => st[(i + j) % st.length].dist).reduce((a, b) => a + b) <= 1e4);  // 너무 오래 걸리는 구간은 뺀다
   return { k, from: from[Math.floor(r() * from.length)], len: 5, pro: false, seed: Math.floor(r() * 1e9), day };
 }

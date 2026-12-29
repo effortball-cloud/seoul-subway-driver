@@ -24,6 +24,19 @@ ROUTES = {
         청년회의소앞|357875485 하나은행장안동지점|357864187 동아·위더스빌아파트|357864178 동답한신·동아아파트|357825787 동답초등학교|357825785 동대문구·성동구선거관리위원회|357875938 장안동삼성쉐르빌아파트앞|-357876231 새서울병원|9589492050
         NH농협장안평지점|357875880 장안동근린공원|357875882 장안2동주민센터|8721382302 장안동현대아파트앞|8721382306 휘경여중고.휘경주공아파트|357875347 서울준법지원센터.동성빌라|8721382308 동일스위트리버앞.휘봉고교|8721382288
         휘경2동주민센터|8721382299 휘경미소지움아파트|8721382287 삼육서울병원|8721382312 회기역종점|357875323"""),
+    # 번호 대신 숫자 둘(동, 북 m)을 적은 네 곳은 지도에 정류장 점이 없어 이름에 나오는 건물이나 출구 옆 길가에 어림으로 세웠다. 2112번의 (중) 세 곳은 지도의 중앙 정류장 점을 우리 쪽 찻길로 7 m 당겨 적은 것이다
+    145: (None, "강남역 방면", "#3d5bab", (37.46, 37.69, 126.94, 127.14), """북부수도사업소|11453890925 강북보건소|357863523 번동주공4단지|357863525 번동주공3단지|357863794 번동주공1단지|357826116 월계2교.참누리아파트|357829665 광운초교앞|357863826 남대문중학교|13149240923
+        성북청소년센터|357826648 장위자이레디언트아파트|357826646 장위사거리|357826081 석관중고등학교앞|357872168 석관동코오롱아파트|357872045 한천로쌍용아파트앞|357872049 이문동삼익아파트|357832738 동일스위트리버아파트.휘봉고교|8721382310
+        서울준법지원센터.동성빌라|8721382309 휘경여중고.휘경주공아파트앞|8721382307 배봉산입구|8721382292 전곡시장앞|357880335 답십리래미안엘파인아파트|5938,2850 촬영소사거리.우성그린아파트|357863914 동답초교.대림아파트|13149188132 동답한신·동아아파트|357826151
+        답십리2동주민센터|357826153 고미술상가|357872279 답십리역.동부시장|357826149 신답역앞|8721382305 청계한신휴플러스|3844,2491 동대문구청.용두역|357876501 마장축산물시장|357823698 도선사거리|357826141 성동구청|357825923
+        무학여고|357831870 행당신동아.행당푸르지오아파트|357825935 뚝섬서울숲|357839219 압구정파출소|357835192 한양아파트.압구정로데오역|357837839 일지아트홀|357845255 씨네시티앞|357825951 도산공원사거리|9139145034 신사동교회|357881580
+        신사동고개|357827419 신사역8번출구.가로수길|357825988 신사역.푸른저축은행(중)|4867334986 논현역(중)|357840336 지하철2호선강남역(중)|357966956 강남역7번출구|3721274229 수협서초지점|357826011 서초청소년도서관|9320549484 래미안에스티지에스|357826014 롯데칠성|357826020"""),
+    2112: (None, "성북동 방면", "#5bb025", (37.52, 37.64, 126.95, 127.12), """중곡초등학교|11826595305 방약국앞|7592,2890 면목7동주민센터.면남초등학교|13132847723 사가정역.국민건강보험공단중랑지사|11682001307 사가정역|357832325 면목두산아파트2차|357872476 사가정센트럴아이파크아파트|357880028 장안교앞|8721382300 장안2동주민센터|8721382302
+        장안동현대아파트앞|8721382306 휘경여중고.휘경주공아파트|357875347 서울반도체고교.휘경주공아파트|357880061 한국산업인력공단서울지역본부|357879979 동부아동보호전문기관.동대부중고|357876282 장안삼성래미안2차아파트|357876291 장안삼성래미안2차아파트.성복교회|357879960 장안현대홈타운앞|357880024
+        동대문구민체육센터|357880026 파라브아파트|357875912 장한평역4번출구|5853,1277 장한평역3번출구|357875908 북한연구소앞|357875894 우리은행장안지점앞|357875415 장평중학교앞|357876219 래미안장안1차아파트앞|357876221 장안치안센터|357876233 장안현대홈타운상가|357876235
+        국민은행장안동지점|357875453 장안사거리|357876231 동대문구·성동구선거관리위원회|357832336 촬영소사거리.세양청마루아파트앞|357832231 답십리2동한양아파트앞|357876097 답십리시장.청솔우성아파트후문|357876123 답십리래미안미드카운티|357876211 답십리1동주민센터.래미안위브|357869959
+        신답역앞|8721382305 청계한신휴플러스|3844,2491 동대문구청(중)|3520,2615 서울시동부병원(중)|2728,2661 신설동역.서울풍물시장(중)|2267,2712 동묘앞.서울혜화경찰서(중)|12234274266 동대문역.흥인지문(중)|12234274246 충신동|357835156 이화동.이화장|357835154 방송통신대.이화장|5809701437
+        혜화역2번출구.마로니에공원|357876015 혜화역.동성중고|357822827 한성대입구역6번출구.삼선교|357862879 성북동주민센터.서울동구고|357862877 경신중고입구|357862875 홍익대부속중고등학교입구|6251301530 성북초교.성북선잠박물관|357862995 성북구립미술관.쌍다리앞|357862997 동방문화대학원대학교|357862999 서울다원학교.한용운활동터|14211705305"""),
 }
 RID, WAY, COLOR, AREA, LIST = ROUTES[NO]
 W, GUT, WALK = 3.2, 0.5, 4.0   # 차로 폭, 바깥 차로와 연석 사이, 보도 폭(m). 어림
@@ -37,8 +50,9 @@ _, refs, ty = db.execute(f"SELECT tags, refs, ref_types FROM rels WHERE id={RID}
 ways = {w[0]: w[1:] for w in db.execute("SELECT id, tags, refs FROM ways WHERE map_extract(tags,'highway')[1] IS NOT NULL").fetchall()}
 kind = lambda t: t["highway"].replace("_link", "")
 stops = []
-for r, nm in [(int(x.rsplit("|", 1)[1]), x.rsplit("|", 1)[0]) for x in LIST.split()] if LIST else [(r, None) for r, t in zip(refs, ty) if t == "node"]:
-    x = db.execute(f"SELECT tags, lon, lat FROM nodes WHERE id={abs(r)}").fetchone()
+for r, nm in [(x.rsplit("|", 1)[1], x.rsplit("|", 1)[0]) for x in LIST.split()] if LIST else [(r, None) for r, t in zip(refs, ty) if t == "node"]:
+    if "," in str(r): stops.append((nm, np.array([float(v) for v in r.split(",")]), False)); continue  # 지도에 정류장 점이 없어 어림한 자리(동, 북 m)
+    r = int(r); x = db.execute(f"SELECT tags, lon, lat FROM nodes WHERE id={abs(r)}").fetchone()
     stops.append((nm or x[0]["name"], np.array([(x[1] - G.LON0) * 111320 * math.cos(math.radians(G.LAT0)), (x[2] - G.LAT0) * 110950]), r < 0))
 
 # ── 1. 노선에 적힌 길들을 일방통행을 지키며 가장 짧게 잇는다(원본은 순서가 섞이고 끊긴 곳이 있다) ──
@@ -80,7 +94,7 @@ else:  # 노선에 적힌 토막의 가운데를 지나게 한다
     legs = [e for a, z in zip([first, *via], [*via, last]) if a != z for e in go(a, z)]
 chain, own = [a for a, _ in legs] + [last], [i for _, i in legs]
 raw = G.xy(chain)
-if LIST: raw = np.vstack([raw, raw[-1] + 26 * (raw[-1] - raw[-2]) / np.hypot(*(raw[-1] - raw[-2]))]); own.append(own[-1])  # 모퉁이를 돌자마자 끝나는 2211번 종점에서 버스가 바로 설 자리
+if LIST: raw = np.vstack([raw, raw[-1] + 26 * (raw[-1] - raw[-2]) / np.hypot(*(raw[-1] - raw[-2]))]); own.append(own[-1]); raw = np.vstack([raw[0] - 20 * (raw[1] - raw[0]) / np.hypot(*(raw[1] - raw[0])), raw]); own.insert(0, own[0])  # 첫 정류장 뒤에도 버스가 설 자리를 둔다. 모퉁이를 돌자마자 끝나는 2211번 종점에서 버스가 바로 설 자리
 cum = np.r_[0, np.cumsum(np.hypot(*np.diff(raw, axis=0).T))]
 print("길", round(cum[-1]), "m, 쓴 길 조각", len(set(own)), "/", len(mine), "메운 길", [ways[i][0].get("name") for i in dict.fromkeys(own) if i not in mine])
 
@@ -105,7 +119,8 @@ corner = []
 for k in np.argsort(-np.abs(turn)):
     if abs(turn[k]) < math.radians(44): break
     if all(abs(k - c) > 45 for c in corner): corner.append(int(k))
-corner.sort(); print("모퉁이", [(c, round(math.degrees(turn[c]))) for c in corner])
+corner.sort(); bend = [c for c in corner if any(0 < abs(c - x) < 75 for x in corner)]; corner = [c for c in corner if c not in bend]  # 둥글게 이을 자리가 없게 붙은 모퉁이들은 길을 부드럽게 만든 것만으로 돈다
+print("붙은 모퉁이", bend, "모퉁이", [(c, round(math.degrees(turn[c]))) for c in corner])
 
 # ── 3. 반대쪽 찻길: 왼쪽 45 m 안에서 반대로 가는 같은 등급의 길을 찾는다 ──
 BIG = [(i, t, G.xy(r)) for i, (t, r) in ways.items() if kind(t) in DRIVE[:5] and t.get("tunnel") != "yes"]
@@ -171,7 +186,9 @@ P, A = np.vstack(out), np.vstack(att); s = np.r_[0, np.cumsum(np.hypot(*np.diff(
 g = np.arange(0, s[-1], 0.5); P = np.stack([np.interp(g, s, P[:, c]) for c in (0, 1)], 1); P = gaussian_filter1d(P, 5, axis=0, mode="nearest")
 near = np.clip(np.searchsorted(s, g), 0, len(s) - 1); A = np.stack([np.interp(g, s, A[:, c]) if c in (1, 3, 7) else A[near, c] for c in range(8)], 1); arcs = [(s[a], s[b], l) for a, b, l in arcs]
 H = heads(P, 2); R0 = 1 / np.maximum(1e-6, np.abs(np.gradient(gaussian_filter1d(H, 4), 0.5)))
-print("달리는 선", round(g[-1]), "m, 가장 좁게 도는 곳", round(R0.min(), 1), "m, 반지름 11 m 아래", int((R0 < 11).sum() / 2), "m")
+for a, b in G.spans(R0 < 45):
+    if bend and any(abs(cKDTree(P[a:b]).query(w0[c])[0]) < 25 for c in bend): arcs.append((g[a], g[b - 1], bool(H[b - 1] < H[a])))
+arcs.sort(); print("달리는 선", round(g[-1]), "m, 가장 좁게 도는 곳", round(R0.min(), 1), "m, 반지름 11 m 아래", int((R0 < 11).sum() / 2), "m")
 ptree = cKDTree(P); at = lambda k, lat: P[k] + np.stack([np.cos(H[k]), -np.sin(H[k])], -1) * np.asarray(lat)[..., None]
 nn, lf, mm, md = A[:, 0], A[:, 1], A[:, 2], gaussian_filter1d(A[:, 3], 20)
 rt = A[:, 7] + GUT  # 우리 찻길 오른쪽 연석
