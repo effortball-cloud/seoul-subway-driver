@@ -38,17 +38,26 @@ export default function makeBus(g) {
   };
 
   // ── 재질 ──
+  const PAVE = tex(512, 512, (c, w) => {  // 보도블록 3.8 × 2.5 m: 가로 20 cm, 세로 10 cm 벽돌을 어긋나게
+    for (let x = 0; x < w; x += 128) for (let y = 0; y < w; y += 128) c.drawImage(photo('floor').image, x, y, 128, 128); const r = rng(3), a = w / 19, b = w / 24; for (let k = 0; k < 24; k++) for (let n = -1; n < 19; n++) { const x = (n + (k % 2) / 2) * a, v = r(); box(c, v < 0.1 ? 'rgba(178,140,96,0.4)' : v < 0.55 ? `rgba(20,20,24,${v * 0.28})` : `rgba(255,255,255,${(v - 0.55) * 0.3})`, x, k * b, a, b); box(c, 'rgba(40,38,36,0.5)', x, k * b, 1.6, b); } for (let k = 0; k < 24; k++) box(c, 'rgba(40,38,36,0.5)', 0, k * b, w, 1.6);
+  }); PAVE.repeat.y = 2;
   const C = Object.fromEntries(Object.entries({
-    asphalt: { map: photo('ground', 0.4, 0.5), color: 0x74767a }, yard: { map: photo('floor', 2, 2), color: 0xa9a59c }, white: { color: 0xe9eaea }, yellow: { color: 0xe8b62c }, blue: { color: 0x3f7be0 },
+    asphalt: { map: photo('asphalt', 1.2, 2), color: 0x84868a, sun: 'tar damp' }, yard: { map: photo('ground', 0.7, 1), color: 0xc9c5bc, sun: 'soil damp' }, white: { color: 0xe9eaea }, yellow: { color: 0xe8b62c }, blue: { color: 0x3f7be0 },
     dash: { alphaTest: 0.5, color: 0xe9eaea, map: tex(8, 64, (c, w, h) => { c.clearRect(0, 0, w, h); box(c, '#fff', 0, 0, w, h * 0.45); }) },
     zebra: { alphaTest: 0.5, color: 0xe9eaea, map: tex(64, 8, (c, w, h) => { c.clearRect(0, 0, w, h); box(c, '#fff', 0, 0, w / 2, h); }) },
     guide: { alphaTest: 0.5, color: 0x58d68d, map: tex(64, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 15; c.beginPath(); c.moveTo(4, h * 0.62); c.lineTo(w / 2, h * 0.36); c.lineTo(w - 4, h * 0.62); c.stroke(); }) },
   }).map(([k, o]) => [k, flatlay(o)]));
+  C.worn = flatlay({ blending: THREE.CustomBlending, map: tex(128, 1024, (c, w, h) => {  // 차로 하나 3.2 × 20 m: 바퀴 자리는 닳아 밝고 가운데는 기름때. 실금과 얼룩
+    c.clearRect(0, 0, w, h); const r = rng(11); shade(c, 0.36 * w, 0, 0.28 * w, h, false, [0, 'rgba(8,8,10,0)'], [0.5, 'rgba(8,8,10,0.34)'], [1, 'rgba(8,8,10,0)']); for (const u of [0.1, 0.66]) shade(c, u * w, 0, 0.26 * w, h, false, [0, 'rgba(190,188,184,0)'], [0.5, 'rgba(190,188,184,0.13)'], [1, 'rgba(190,188,184,0)']);
+    for (let k = 0; k < 9; k++) { const x = w * (0.34 + r() * 0.32), y = 30 + r() * (h - 60), q = 3 + r() * 5, a = c.createRadialGradient(x, y, 1, x, y, q); a.addColorStop(0, 'rgba(5,5,7,0.3)'); a.addColorStop(1, 'rgba(5,5,7,0)'); c.fillStyle = a; c.fillRect(x - q, y - q, q * 2, q * 2); }
+    c.strokeStyle = 'rgba(8,8,9,0.6)'; for (let k = 0; k < 5; k++) { c.lineWidth = 0.7 + r() * 0.9; let x = r() * w, y = r() * h; const side = r() < 0.4; c.beginPath(); c.moveTo(x, y); for (let n = 0; n < 16; n++) { x += side ? 7 : (r() - 0.5) * 9; y += side ? (r() - 0.5) * 7 : 13; c.lineTo(x, y); } c.stroke(); }
+  }), sun: 'damp' });
+  C.worn.map.repeat.y = 0.25;
   C.dash.map.repeat.y = 0.5;  // 5 m 긋고 5 m 띄운다
   C.guide.map.repeat.y = 5 / 3;
   const P = {
-    deck: mat({ color: 0x5c5e62 }), walk: mat({ map: photo('floor', 2, 2.5), color: 0xc9c6c0 }), curb: mat({ color: 0xb9b6ae }), grass: mat({ map: photo('grass', 1, 1), color: 0xd6dcc0 }), glass: mat({ color: 0xbcd3dc, transparent: true, opacity: 0.32, depthWrite: false }),
-    steel: mat({ color: 0x7b848b }), dark: mat({ color: 0x2a2e33 }), wood: mat({ color: 0x9a7650 }), lamp: mat({ color: 0x9aa1a6 }), cone: mat({ color: 0xe8641b }), man: g.stand(mat({ map: photo('people'), alphaTest: 0.5 })), shadow: mat({ map: T.shadow, transparent: true, depthWrite: false }),
+    deck: mat({ color: 0x5c5e62 }), walk: mat({ map: PAVE, color: 0xd2cfc8, sun: 'tar damp' }), curb: mat({ color: 0xb9b6ae }), grass: mat({ map: photo('grass', 1, 1), color: 0xd6dcc0, sun: 'soil' }), glass: mat({ color: 0xbcd3dc, transparent: true, opacity: 0.32, depthWrite: false }),
+    steel: mat({ color: 0x7b848b }), dark: mat({ color: 0x2a2e33 }), wood: mat({ color: 0x9a7650 }), lamp: mat({ color: 0x9aa1a6 }), cone: mat({ color: 0xe8641b }), man: g.stand(mat({ map: photo('people'), alphaTest: 0.5, sun: 'leaf' })), shadow: mat({ map: T.shadow, transparent: true, depthWrite: false }),
   };
   const LAMP = ['#ff3b30', '#ffc400', '#2ee66b', '#2ee66b'];
   const HEAD = [[0], [1], [3], [2, 3]].map(on => mat({ fog: false, map: tex(512, 128, (c, w, h) => {  // 가로 신호등: 빨강 노랑 화살표 초록
@@ -82,6 +91,7 @@ export default function makeBus(g) {
       if (o) flat(PAINT - 0.5, u, v, C.asphalt, [[outer, lf].map(f => s => [f(s), 0]).concat([0, o])]);
       for (const [x, y] of minus(u, v, plain)) {
         const far = s => lf(s) - md(s);
+        flat(PAINT - 0.4, x, y, C.worn, [...Array.from({ length: n }, (_, j) => strip(s => laneLat(j, s), W)), ...Array.from({ length: o }, (_, j) => strip(s => far(s) - (j + 0.5) * W, W))]);
         flat(PAINT, x, y, C.dash, [...Array.from({ length: n - 1 }, (_, j) => j + 1).filter(j => !(mid && j === 1)).map(j => strip(s => laneLat(j, s) - W / 2, 0.13)), ...Array.from({ length: Math.max(0, o - 1) }, (_, j) => strip(s => far(s) - (j + 1) * W, 0.13))]);
         if (mid && n > 1) flat(PAINT, x, y, C.blue, [strip(s => laneLat(0, s) + W / 2 - 0.1, 0.13), strip(s => laneLat(0, s) + W / 2 + 0.15, 0.13)]);
         flat(PAINT, x, y, C.yellow, [strip(s => rt(s) - 0.3, 0.12), ...(o ? [strip(s => lf(s) - 0.12, 0.12), strip(s => far(s) + 0.12, 0.12), strip(s => outer(s) + 0.3, 0.12)] : [strip(s => lf(s) - 0.15, 0.12)])]);
@@ -161,33 +171,34 @@ export default function makeBus(g) {
 
   // ── 다른 차: 차로마다 앞차·버스·빨간 신호를 보고 달린다. 대수와 자리는 지어낸 것 ──
   const NUM = 30, HUE = [0xf2f2f0, 0xf2f2f0, 0xc4c8cc, 0x6b7075, 0x2a2c2f, 0x2a2c2f, 0x7a2626, 0x2b4a78, 0xe0761e];
-  const shell = make => {  // 가까이서 보는 승용차: 옆모습을 밀어 만든 몸통, 유리, 바퀴, 등
+  const shell = (make, slim) => {  // 가까이서 보는 승용차: 옆모습을 밀어 만든 몸통, 유리, 바퀴, 등
     const pos = [], col = [], put = (geo, f) => {
       const n = geo.index ? geo.toNonIndexed() : geo; n.computeVertexNormals(); const p = n.attributes.position, m = n.attributes.normal;
-      for (let k = 0; k < p.count; k++) { pos.push(p.getX(k), p.getY(k), p.getZ(k)); const s = 0.74 + 0.26 * m.getY(k) + 0.08 * Math.abs(m.getX(k)); col.push(...f.map(v => v * s)); }
+      for (let k = 0; k < p.count; k++) { const y = p.getY(k), z = Math.abs(p.getZ(k)); pos.push(p.getX(k) * (slim ? (1 - 0.32 * Math.max(0, y - 0.95)) * (1 - 0.16 * Math.max(0, z - 1.55) ** 1.5) : 1), y, p.getZ(k)); const s = m.getY(k) < -0.5 ? 0.4 : 0.7 + 0.3 * Math.min(1, y / 0.7); col.push(...f.map(v => v * s)); }
     };
     const body = (pts, w, f) => { const h = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))); put(new THREE.ExtrudeGeometry(h, { depth: w - 0.16, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 2, steps: 1 }).translate(0, 0, -(w - 0.16) / 2).rotateY(Math.PI / 2).rotateY(Math.PI), f); };  // z: 앞이 -
     make({ put, body, quad: (x, y, z, w, h, f, d = 0.04) => put(new THREE.BoxGeometry(w, h, d).translate(x, y, z), f), wheels: (zs, x, q) => { for (const z of zs) for (const e of [-x, x]) { put(new THREE.CylinderGeometry(q, q, 0.24, 14).rotateZ(Math.PI / 2).translate(e, q, z), [0.09, 0.09, 0.1]); put(new THREE.CylinderGeometry(q * 0.55, q * 0.55, 0.26, 10).rotateZ(Math.PI / 2).translate(e, q, z), [0.6, 0.62, 0.64]); } } });
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return q;
   };
-  const sedan = taxi => ({ body, quad, wheels }) => {
-    body([[2.2, 0.32], [2.26, 0.62], [2.1, 0.78], [1.0, 0.94], [-1.75, 0.98], [-2.2, 0.92], [-2.24, 0.34]], 1.8, [1, 1, 1]);
-    body([[1.0, 0.9], [0.2, 1.42], [-1.05, 1.44], [-1.8, 0.94]], 1.56, [0.12, 0.14, 0.17]); body([[0.22, 1.4], [0.1, 1.46], [-0.98, 1.48], [-1.12, 1.41]], 1.5, [1, 1, 1]);
-    wheels([1.38, -1.38], 0.82, 0.33); if (taxi) quad(0, 1.56, -0.4, 0.62, 0.15, [1.5, 1.4, 1.1], 0.2);
-    for (const x of [-0.66, 0.66]) { quad(x, 0.76, 2.3, 0.4, 0.13, [1.4, 0.12, 0.1]); quad(x, 0.66, -2.32, 0.42, 0.13, [1.3, 1.3, 1.2]); }
-    quad(0, 0.6, 2.31, 0.52, 0.12, [1.2, 1.2, 1.15]); quad(0, 0.4, 2.29, 1.5, 0.14, [0.15, 0.15, 0.16]); quad(0, 0.48, -2.31, 1.1, 0.2, [0.1, 0.1, 0.11]);
-    quad(0, 0.03, 0, 1.95, 0.01, [0.05, 0.05, 0.055], 4.7);  // 차 밑 그늘
+  const sedan = taxi => ({ body, quad, wheels, put }) => {
+    body([[2.2, 0.3], [2.28, 0.55], [2.24, 0.84], [2.05, 0.96], [1.5, 1.0], [0, 0.98], [-1.05, 0.95], [-1.7, 0.86], [-2.12, 0.74], [-2.3, 0.56], [-2.24, 0.3]], 1.84, [1, 1, 1]);
+    body([[1.85, 0.94], [1.3, 1.24], [0.75, 1.42], [0.1, 1.47], [-0.45, 1.42], [-1.3, 0.92]], 1.66, [0.07, 0.08, 0.1]); body([[1.02, 1.34], [0.7, 1.46], [0.1, 1.51], [-0.38, 1.47], [-0.5, 1.42]], 1.62, [1, 1, 1]);
+    for (const x of [-0.89, 0.89]) { for (const z of [1.4, -1.4]) put(new THREE.CylinderGeometry(0.39, 0.39, 0.06, 16).rotateZ(Math.PI / 2).translate(x, 0.35, z), [0.05, 0.05, 0.055]); quad(x * 1.12, 0.98, -0.78, 0.2, 0.13, [0.9, 0.9, 0.9], 0.16); quad(x * 0.93, 1.16, 0.18, 0.02, 0.44, [0.05, 0.05, 0.06], 0.09); }
+    wheels([1.4, -1.4], 0.82, 0.33); if (taxi) quad(0, 1.58, 0.05, 0.62, 0.14, [1.5, 1.4, 1.1], 0.2);
+    for (const x of [-0.66, 0.66]) { quad(x * 0.95, 0.8, 2.3, 0.46, 0.1, [1.2, 0.06, 0.05]); quad(x * 0.95, 0.66, -2.24, 0.42, 0.09, [1.3, 1.3, 1.2], 0.12); }
+    quad(0, 0.62, 2.32, 0.52, 0.11, [1.1, 1.1, 1.05]); quad(0, 0.4, 2.3, 1.4, 0.16, [0.06, 0.06, 0.07]); quad(0, 0.46, -2.33, 1.2, 0.2, [0.05, 0.05, 0.055]);
+    quad(0, 0.03, 0, 1.95, 0.01, [0, 0, 0], 4.7);  // 차 밑 그늘
   };
   const lights = (quad, x, z, y) => { for (const e of [-x, x]) { quad(e, y, z, 0.3, 0.18, [1.4, 0.12, 0.1]); quad(e, y, -z, 0.34, 0.2, [1.4, 1.4, 1.3]); } };
-  const KIND = [shell(sedan(false)), shell(sedan(true)), shell(({ body, quad, wheels }) => {  // 1톤 트럭
+  const KIND = [shell(sedan(false), true), shell(sedan(true), true), shell(({ body, quad, wheels }) => {  // 1톤 트럭
     body([[-0.95, 0.42], [-0.95, 1.9], [-1.75, 1.94], [-2.3, 1.12], [-2.38, 0.42]], 1.72, [1, 1, 1]); body([[-1.05, 1.18], [-1.05, 1.78], [-1.8, 1.8], [-2.24, 1.14]], 1.76, [0.12, 0.14, 0.17]); quad(0, 1.45, 0.85, 1.78, 1.5, [1.15, 1.15, 1.12], 3.3); quad(0, 0.6, 0.8, 1.5, 0.2, [0.16, 0.17, 0.18], 3.3);
-    wheels([1.5, -1.5], 0.76, 0.34); lights(quad, 0.7, 2.44, 0.74); quad(0, 1.45, 2.52, 0.05, 1.4, [0.5, 0.5, 0.5]); quad(0, 0.03, 0, 1.9, 0.01, [0.05, 0.05, 0.055], 5);
+    wheels([1.5, -1.5], 0.76, 0.34); lights(quad, 0.7, 2.44, 0.74); quad(0, 1.45, 2.52, 0.05, 1.4, [0.5, 0.5, 0.5]); quad(0, 0.03, 0, 1.9, 0.01, [0, 0, 0], 5);
   }), shell(({ body, quad, wheels }) => {  // 시내버스
     body([[5.4, 0.35], [5.4, 2.95], [-5.3, 3.0], [-5.45, 1.2], [-5.42, 0.35]], 2.42, [1, 1, 1]); for (const x of [-1.24, 1.24]) for (let k = 0; k < 6; k++) quad(x, 1.95, -4.1 + k * 1.62, 0.03, 0.95, [0.12, 0.15, 0.18], 1.5); quad(0, 1.95, -5.46, 2.2, 1.35, [0.12, 0.15, 0.18], 0.06); quad(0, 2.78, -5.46, 1.7, 0.24, [1.3, 0.75, 0.15], 0.08); quad(0, 2.0, 5.48, 2, 0.8, [0.12, 0.15, 0.18], 0.06);
-    wheels([2.9, -2.9], 1.1, 0.48); lights(quad, 0.95, 5.5, 0.85); quad(0, 0.03, 0, 2.5, 0.01, [0.05, 0.05, 0.055], 11);
+    wheels([2.9, -2.9], 1.1, 0.48); lights(quad, 0.95, 5.5, 0.85); quad(0, 0.03, 0, 2.5, 0.01, [0, 0, 0], 11);
   })];
   const autos = new THREE.Group(), O = new THREE.Object3D(); autos.visible = false; g.scene.add(autos);
-  const fleet = KIND.map(q => { const m = new THREE.InstancedMesh(q, M.car, NUM + 4); m.frustumCulled = false; for (let k = 0; k < NUM + 4; k++) m.setColorAt(k, new THREE.Color()); autos.add(m); return m; }), TINT = HUE.map(c => new THREE.Color(c)), BUSES = [0x2f62b5, 0x4c9a3c].map(c => new THREE.Color(c)), PORTER = [0x3b62a6, 0xf0f0ee, 0xf0f0ee].map(c => new THREE.Color(c));
+  const fleet = KIND.map(q => { const m = new THREE.InstancedMesh(q, M.auto, NUM + 4); m.frustumCulled = false; for (let k = 0; k < NUM + 4; k++) m.setColorAt(k, new THREE.Color()); autos.add(m); return m; }), TINT = HUE.map(c => new THREE.Color(c)), BUSES = [0x2f62b5, 0x4c9a3c].map(c => new THREE.Color(c)), PORTER = [0x3b62a6, 0xf0f0ee, 0xf0f0ee].map(c => new THREE.Color(c));
   const typeOf = c => c.d < 0 && c.k % 6 === 1 ? 3 : c.k % 5 === 2 ? 2 : c.k * 5 % HUE.length === 8 ? 1 : 0, long = c => typeOf(c) === 3 ? 3.3 : 0;  // 시내버스는 맞은편에만 다닌다
   let dice = Math.random;
   const lanesOf = c => c.d > 0 ? nl(c.s) : opp(c.s);

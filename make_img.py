@@ -78,3 +78,14 @@ for n in ("zelkova", "ginkgo", "pine"):
     a = tone(load(n), .62, .9); al = cut(a, white); k, lab, st, _ = cv2.connectedComponentsWithStats((al > .3).astype(np.uint8)); x, y, w, h, _ = st[1 + st[1:, 4].argmax()]; al = np.where(lab == 1 + st[1:, 4].argmax(), al, 0)
     side = max(w, h); c = np.zeros((side, side, 4), np.float32); c[side - h:, (side - w) // 2:(side - w) // 2 + w] = np.dstack([bleed(a, al), al * 255])[y:y + h, x:x + w]; save(n, cv2.resize(c, (256, 256), interpolation=cv2.INTER_AREA), 84)
 cells = people(("walk1", "walk2", "walk3")); sheet("walk", [cells[k] for k in (0, 1, 2, 3, 4, 7, 8, 11)])
+
+# 풍경 고도화(12-30): 흰 아파트 둘, 석재 상가, 아스팔트, 콘크리트 마당, 맑은 하늘. 원본은 1024 그림이고 자리는 500 으로 줄인 그림에서 쟀다
+def flat(n, q, W=512, H=512):  # 네 귀퉁이 [왼위, 오른위, 오른아래, 왼아래]를 펴서 정면으로 만든다
+    a = load(n); k = a.shape[0] / 500; m = cv2.getPerspectiveTransform(np.float32(q) * k, np.float32([[0, 0], [W, 0], [W, H], [0, H]])); f = a.shape[0] / 1024
+    return cv2.warpPerspective(cv2.GaussianBlur(a, (0, 0), 0.7 * f), m, (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+save("apt2", even(flat("apt2", [[4, 63], [490, 63], [501, 365], [-4, 365]]), .5))
+save("aptb", even(flat("apt2b", [[75, 22], [375, 22], [375, 431], [75, 431]]), .5))
+save("mall", tone(even(flat("mall", [[13, 23], [475, 23], [485, 478], [9, 478]]), .4), .9, .95))
+a = tone(even(load("asphalt"), .95), .4); save("asphalt", size(wrap(a * (138 / a.mean()), 200, 120, 400, 400, 90, 90), 512, 512), 80)
+a = tone(even(load("yard"), .8), .8); save("ground", size(wrap(a * (142 / a.mean()), 260, 260, 640, 640, 150, 150), 512, 512), 80)
+a = tone(size(load("sky2"), 1024, 585), .82, 1.06); t = np.clip((np.linspace(0, 1, 585) - .45) / .55, 0, 1)[:, None, None] ** 1.5 * .82; save("sky", a * (1 - t) + np.array([232, 218, 204], np.float32) * t, 88)

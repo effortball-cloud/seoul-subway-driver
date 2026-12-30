@@ -137,6 +137,7 @@ python -m http.server 8841 --directory game
 - `make_bus.py <노선번호>`: 같은 지도 원본으로 버스 노선의 길과 정류장 `game/geo/<노선번호>.json`, `game/data_bus.js`를 만듭니다. 한 번에 한 노선씩 돌립니다
 - `make_extra.py`: 같은 지도 원본으로 봉우리, 버스길 둘레의 지하철 출입구, 성문과 성벽 `game/data_extra.js`를 만들고 버스 지도 파일에 길 위를 지나는 고가와 육교를 더합니다. `make_bus.py`를 돌린 뒤에는 꼭 다시 돌립니다
 - `make_say.py`: 안내방송 문장 목록을 만들고 녹음을 `game/snd/say/*.mp3`로 다듬습니다 (ffmpeg 필요)
+- `game/sun.js`: 햇빛과 그림자, 유리와 물의 반사, 젖은 길을 그립니다
 - `make_img.py`: 원본 그림을 이어 붙는 재질로 다듬습니다
 
 ## 라이선스

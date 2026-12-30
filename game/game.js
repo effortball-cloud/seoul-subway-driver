@@ -4,6 +4,7 @@ import { PEAKS, TOWERS, GATES } from './data_extra.js';
 import gates from './gate.js';
 import { BUSES } from './data_bus.js';
 import makeBus from './bus.js';
+import { sunlit, sunSky, makeSun } from './sun.js';
 LINES.push(...BUSES);
 
 const KMH = 1 / 3.6;
@@ -19,7 +20,7 @@ const S = { phase: 'menu', i: 0, s: 0, v: 0, a: 0, notch: -4, t: 0, moved: false
 
 // ── 자료: 실제 선로·건물·강·길(geo, © OpenStreetMap)과 재질 그림(img, 로컬 Z-Image) ──
 const blank = Object.assign(document.createElement('canvas'), { width: 4, height: 4 }); blank.getContext('2d').fillStyle = '#888'; blank.getContext('2d').fillRect(0, 0, 4, 4);
-const IMG = Object.fromEntries(await Promise.all(['apt', 'brick', 'office', 'shop', 'wall', 'ballast', 'floor', 'tile', 'roof', 'ground', 'water', 'grass', 'sky', 'ridge', 'people', 'tree', 'zelkova', 'ginkgo', 'pine', 'forest', 'store', 'villa', 'walk'].map(n => new Promise(ok => {
+const IMG = Object.fromEntries(await Promise.all(['apt', 'brick', 'office', 'shop', 'wall', 'ballast', 'floor', 'tile', 'roof', 'ground', 'water', 'grass', 'sky', 'ridge', 'people', 'tree', 'zelkova', 'ginkgo', 'pine', 'forest', 'store', 'villa', 'walk', 'apt2', 'aptb', 'mall', 'asphalt'].map(n => new Promise(ok => {
   const i = new Image(); i.onload = () => ok([n, i]); i.onerror = () => { console.warn('그림을 못 불러왔습니다', n); ok([n, blank]); }; i.src = `./img/${n}.webp`;
 }))));
 const GEO = {};  // 노선 지도는 고를 때 받는다(pick)
@@ -88,7 +89,8 @@ function tex(w, h, draw) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-const mat = o => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...o });
+const mat = ({ sun, ...o }) => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...o }); return o.fog === false ? m : sunlit(m, sun); };  // 안개를 안 받는 것(역 안, 터널, 하늘)은 햇빛도 안 받는다
+const sun = makeSun(renderer, scene);
 const DARK = new THREE.Color(0x030304), SKY = new THREE.Color(0xb5d0ea);
 {  // 먼 곳의 안개색을 하늘 그림 맨 아래 색에 맞춘다
   const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d', { willReadFrequently: true }), i = IMG.sky;
@@ -184,9 +186,10 @@ const T = {
     for (const x of [0, w / 2]) shade(g, x, 0, 16, h, false, [0, '#6f767c'], [0.4, '#d5d9dc'], [1, '#5d6368']); box(g, '#c3c8cc', 0, 0.95 * h, w, 0.05 * h);
   }), 5),
   para: every(upright(512, 128, (g, w, h) => { fill(g, 'wall', w, h, 256, 256); box(g, 'rgba(255,255,255,0.18)', 0, 0, w, h); shade(g, 0, 0, w, h, true, [0, 'rgba(0,0,0,0.45)'], [0.8, 'rgba(0,0,0,0)'], [0.9, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0.1)']); box(g, 'rgba(0,0,0,0.5)', 0, 0, 4, h); }), 5),
-  road: tex(256, 256, (g, w, h) => {  // 큰길: 가로가 도로 폭
-    fill(g, 'ground', w, h, 256, 256); box(g, 'rgba(52,54,58,0.55)', 0, 0, w, h);
-    box(g, '#d8b12c', w / 2 - 3, 0, 2, h); box(g, '#d8b12c', w / 2 + 1, 0, 2, h); for (const u of [0.2, 0.35, 0.65, 0.8]) box(g, 'rgba(240,240,240,0.8)', u * w - 1, 0.1 * h, 2.5, 0.4 * h);
+  road: tex(512, 512, (g, w, h) => {  // 큰길: 가로가 도로 폭. 바퀴가 지나는 자리는 닳아 밝고 차로 가운데는 기름때로 어둡다
+    fill(g, 'asphalt', w, h, 128, 128); box(g, 'rgba(52,54,58,0.55)', 0, 0, w, h);
+    for (const u of [0.115, 0.275, 0.42, 0.58, 0.725, 0.885]) { shade(g, (u - 0.02) * w, 0, 0.04 * w, h, false, [0, 'rgba(0,0,0,0)'], [0.5, 'rgba(12,12,14,0.3)'], [1, 'rgba(0,0,0,0)']); for (const e of [-0.043, 0.043]) shade(g, (u + e - 0.02) * w, 0, 0.04 * w, h, false, [0, 'rgba(200,200,200,0)'], [0.5, 'rgba(200,200,200,0.1)'], [1, 'rgba(200,200,200,0)']); }
+    box(g, '#c9a42c', w / 2 - 6, 0, 3, h); box(g, '#c9a42c', w / 2 + 3, 0, 3, h); for (const u of [0.2, 0.35, 0.65, 0.8]) box(g, 'rgba(225,225,222,0.75)', u * w - 1.5, 0.1 * h, 3.5, 0.4 * h);
     for (const u of [0, 0.965]) box(g, '#a39e95', u * w, 0, 0.035 * w, h);
   }),
   poster: tex(1024, 256, (g, w, h) => {  // 광고판 네 가지. 상표 없는 안내문과 풍경
@@ -201,6 +204,15 @@ const T = {
     const look = [['#1d5fae', '#fff'], ['#f4f4f0', '#c8202a'], ['#c22a2a', '#fff'], ['#f4f4f0', '#1c4f97'], ['#1f7a45', '#fff'], ['#f2c21a', '#1a1a1a'], ['#2b2b2e', '#f5d77a'], ['#f4f4f0', '#222'], ['#e2701c', '#fff'], ['#3a2c22', '#f3e6cf']];
     word.forEach((t, k) => { const x = k % 4 * 256, y = (k >> 2) * 64, [bg, ink] = look[k * 7 % 10]; box(g, bg, x, y, 256, 64); box(g, 'rgba(0,0,0,0.25)', x, y + 60, 256, 4); box(g, 'rgba(255,255,255,0.25)', x, y, 256, 3); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 42px "Malgun Gothic", sans-serif'; g.fillText(t, x + 128, y + 33, 236); });
     g.clearRect(0, 960, w, 64); g.fillStyle = '#26384f'; g.font = '800 62px "Malgun Gothic", sans-serif'; for (let k = 0; k < 10; k++) g.fillText(k, k * 100 + 50, 995);
+  }),
+  trough: tex(64, 256, (g, w, h) => { fill(g, 'wall', w, h, 256, 256); box(g, 'rgba(255,255,255,0.22)', 0, 0, w, h); for (let y = 0; y < h; y += h / 8) box(g, 'rgba(0,0,0,0.55)', 0, y, w, 3); }),  // 콘크리트 뚜껑 8장에 5 m
+  bush: tex(256, 256, (g, w) => {  // 덤불: 숲 그림을 울퉁불퉁한 둥근 모양으로 오린다
+    g.clearRect(0, 0, w, w); const r = rng(9); g.fillStyle = '#000'; for (let k = 0; k < 150; k++) { const a = r() * Math.PI, d = Math.sqrt(r()) * (0.36 + r() * 0.1); g.beginPath(); g.arc(w / 2 + Math.cos(a) * d * w, w - Math.sin(a) * d * w * 1.9, 9 + r() * 13, 0, 7); g.fill(); }
+    g.globalCompositeOperation = 'source-in'; g.drawImage(IMG.forest, 0, 0, w, w); g.globalCompositeOperation = 'source-atop'; shade(g, 0, 0, w, w, true, [0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.55)']); g.globalCompositeOperation = 'source-over';
+  }),
+  tuft: tex(512, 128, (g, w, h) => {  // 풀포기 네 가지
+    g.clearRect(0, 0, w, h); const r = rng(5), tone = [[66, 74, 42], [86, 82, 54], [54, 66, 38], [96, 88, 64]]; g.lineCap = 'round';
+    for (let k = 0; k < 4; k++) for (let n = 0; n < 70; n++) { const x = (k + 0.5) * 128 + (r() - 0.5) * 46, d = (r() - 0.5) * 76, y = h * (0.92 - r() * 0.86), v = 0.6 + r() * 0.6; g.strokeStyle = `rgb(${tone[k].map(q => q * v | 0)})`; g.lineWidth = 2 + r() * 2.6; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + d * 0.2, (y + h) / 2, clamp(x + d, k * 128 + 4, k * 128 + 124), y); g.stroke(); }
   }),
   shadow: tex(64, 64, (g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }),
 };
@@ -221,7 +233,8 @@ const lit = o => {
 };
 const stand = m => {  // 세워 둔 사람 그림이 늘 카메라를 향한다. mid: 가운데 x, z 와 반쪽 폭
   m.userData.stand = true;
-  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mid;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec2 us = normalize(cameraPosition.xz - mid.xy);\ntransformed.xz = mid.xy + vec2(us.y, -us.x) * mid.z;'); };
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'stand';
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mid;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec2 us = normalize(cameraPosition.xz - mid.xy);\ntransformed.xz = mid.xy + vec2(us.y, -us.x) * mid.z;'); };
   return m;
 };
 const bright = o => mat({ fog: false, ...o }), flatlay = o => mat({ depthTest: false, depthWrite: false, ...o });
@@ -234,18 +247,22 @@ const M = {
   psd: bright({ transparent: true, depthWrite: false, map: T.psd }), nose: bright({ color: 0xe9edf0 }), yellow: bright({ color: 0xf5c400 }), poster: bright({ map: T.poster }), seat: bright({ color: 0x9a7650 }), col: bright({ color: 0xc9c6bf }), colBand: bright({ color: 0x00a84d }),
   man: stand(bright({ map: photo('people'), alphaTest: 0.5 })), manShadow: bright({ map: T.shadow, transparent: true, depthWrite: false }),
   // 바깥
-  deck: mat({ map: T.bed, color: 0xffffff }), railO: mat({ color: 0xa9b0b6 }), webO: mat({ color: 0x51443b }), wireO: mat({ color: 0x3b3f42 }), para: mat({ map: T.para }), slab: mat({ map: photo('wall', 1, 0.5), color: 0xbdbab4 }), pole: mat({ color: 0x5b6166 }), hand: mat({ color: 0x8b9296 }),
-  fence: mat({ map: T.fence, transparent: true, depthWrite: false }), side: mat({ map: photo('ballast', 1.5, 2.5), color: 0xcfc8bf }),
-  clad: mat({ map: T.clad }), shed: mat({ map: T.shed }), conc: mat({ map: photo('wall'), color: 0xd0cdc6 }), bank: mat({ map: photo('grass', 8, 0.4) }),
+  deck: mat({ map: T.bed, sun: 'tar bump' }), railO: mat({ color: 0xa9b0b6, sun: 'rail' }), webO: mat({ color: 0x51443b }), wireO: mat({ color: 0x3b3f42 }), para: mat({ map: T.para }), slab: mat({ map: photo('wall', 1, 0.5), color: 0xbdbab4 }), pole: mat({ color: 0x5b6166 }), hand: mat({ color: 0x8b9296 }),
+  fence: mat({ map: T.fence, transparent: true, depthWrite: false }), side: mat({ map: photo('ballast', 1.5, 2.5), color: 0xcfc8bf, sun: 'tar bump' }),
+  clad: mat({ map: T.clad }), shed: mat({ map: T.shed }), conc: mat({ map: photo('wall'), color: 0xd0cdc6 }), bank: mat({ map: photo('grass', 8, 0.4), sun: 'soil' }),
+  trough: mat({ map: T.trough }), kit: mat({ color: 0x9aa39c }), tuft: mat({ map: T.tuft, alphaTest: 0.4, sun: 'leaf' }), bush: mat({ map: T.bush, alphaTest: 0.45, sun: 'leaf' }),
   // 땅(먼저 깔고 그 위에 순서대로 덧그린다. 높이가 거의 같아도 깜박이지 않는다)
-  ground: mat({ map: photo('ground'), color: 0xc9c5bc }), hill: mat({ map: photo('forest'), color: 0xd4dcc4 }), field: flatlay({ map: photo('grass'), color: 0xe4e6d2, vertexColors: true, blending: THREE.CustomBlending }), yard: flatlay({ map: T.bed }), iron: flatlay({ color: 0xa9b0b6 }), grass: flatlay({ map: photo('grass'), color: 0xe4e6d2 }), lane: flatlay({ map: photo('ground'), color: 0x9c9c9c }), road: flatlay({ map: T.road }), water: flatlay({ map: photo('water'), color: 0xc4d2da }), bridge: mat({ map: T.road }), girder: mat({ map: photo('wall'), color: 0xc6c5bf }),
-  walls: ['apt', 'office', 'shop', 'brick', 'villa'].map(n => mat({ map: photo(n), vertexColors: true })), roof: mat({ map: photo('roof'), vertexColors: true }), tree: mat({ map: photo('tree'), alphaTest: 0.45, vertexColors: false }),
-  car: mat({ vertexColors: true }), store: mat({ map: photo('store'), vertexColors: true }), plate: mat({ map: T.plate, vertexColors: true, alphaTest: 0.5 }), cable: new THREE.LineBasicMaterial({ color: 0x33373b }),
+  ground: mat({ map: photo('ground'), color: 0xc9c5bc, sun: 'soil damp' }), hill: mat({ map: photo('forest'), color: 0xd4dcc4, sun: 'soil' }), field: flatlay({ map: photo('grass'), color: 0xe4e6d2, vertexColors: true, blending: THREE.CustomBlending, sun: 'soil' }), yard: flatlay({ map: T.bed }), iron: flatlay({ color: 0xa9b0b6, sun: 'rail' }), grass: flatlay({ map: photo('grass'), color: 0xe4e6d2, sun: 'soil' }), lane: flatlay({ map: photo('asphalt', 3, 3), color: 0x8c8c8e, sun: 'tar damp' }), road: flatlay({ map: T.road, sun: 'tar damp' }), water: flatlay({ map: photo('water'), color: 0xc4d2da, sun: 'water' }), bridge: mat({ map: T.road, sun: 'tar damp' }), girder: mat({ map: photo('wall'), color: 0xc6c5bf }),
+  walls: ['apt', 'office', 'shop', 'brick', 'villa', 'apt2', 'aptb', 'mall'].map(n => mat({ map: photo(n), vertexColors: true, sun: 'glass' })), roof: mat({ map: photo('roof'), vertexColors: true }), tree: mat({ map: photo('tree'), alphaTest: 0.45, sun: 'leaf' }),
+  car: mat({ vertexColors: true }), auto: mat({ vertexColors: true, sun: 'paint' }), store: mat({ map: photo('store'), vertexColors: true, sun: 'glass' }), plate: mat({ map: T.plate, vertexColors: true, alphaTest: 0.5 }), cable: new THREE.LineBasicMaterial({ color: 0x33373b }),
 };
-M.trees = [M.tree, ...['zelkova', 'ginkgo', 'pine'].map(n => mat({ map: photo(n), alphaTest: 0.45 }))];
-const BOX = new THREE.BoxGeometry(1, 1, 1);
+M.trees = [M.tree, ...['zelkova', 'ginkgo', 'pine'].map(n => mat({ map: photo(n), alphaTest: 0.45, sun: 'leaf' }))];
+const SHY = new Set([M.ground, M.hill, M.field, M.yard, M.iron, M.grass, M.lane, M.road, M.water, M.deck, M.side, M.bank, M.wireO, M.fence]);  // 그림자를 만들지 않는 것: 바닥과 투명한 것
+const casts = group => group.traverse(o => { if (o.isMesh) { const m = o.material; o.castShadow = m.fog && m.depthTest && !m.transparent && !m.userData.stand && !SHY.has(m); } });
+const BOX = new THREE.BoxGeometry(1, 1, 1), TUFT = new THREE.BufferGeometry();  // TUFT: 엇갈려 세운 두 판(나무와 덤불)
+{ const p = [], u = []; for (const [cx, cz] of [[0.5, 0], [0, 0.5]]) for (const [f, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { p.push(cx * f, y, cz * f); u.push((f + 1) / 2, y); } TUFT.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); TUFT.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); }
 // 면마다 밝기를 칠해 둔 상자와 통. 물탱크·실외기·전봇대처럼 작은 것을 색만 바꿔 한 번에 많이 그린다
-const [SBOX, SCYL] = [new THREE.BoxGeometry(1, 1, 1), new THREE.CylinderGeometry(0.5, 0.5, 1, 10)].map(q => { const n = q.attributes.normal, c = []; for (let k = 0; k < n.count; k++) { const v = n.getY(k) > 0.5 ? 1 : n.getY(k) < -0.5 ? 0.35 : 0.72 + 0.16 * n.getX(k) - 0.08 * n.getZ(k); c.push(v, v, v); } q.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return q; });
+const [SBOX, SCYL] = [new THREE.BoxGeometry(1, 1, 1), new THREE.CylinderGeometry(0.5, 0.5, 1, 10)].map(q => { const n = q.attributes.normal, c = []; for (let k = 0; k < n.count; k++) { const v = n.getY(k) < -0.5 ? 0.5 : 0.92; c.push(v, v, v); } q.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return q; });
 function swarm(parent, geo, list) {  // list: [x, 가운데 높이, z, 도는 각, 폭, 높이, 길이, 색]
   if (!list.length) return;
   const im = new THREE.InstancedMesh(geo.clone(), M.car, list.length), o = new THREE.Object3D(), c = new THREE.Color();
@@ -334,11 +351,12 @@ function shape(P, water) {  // P: 만들 범위의 선로 점 [동, 북, 거리]
   land = { x0, y0, nx, ny, h, who, cut, near };
 }
 const within = (P, x, y) => { let on = false; P.forEach(([px, py], i) => { const [qx, qy] = P[(i + 1) % P.length]; if (py > y !== qy > y && x < (qx - px) * (y - py) / (qy - py) + px) on = !on; }); return on; };
+const PAINTS = [[1.02, 1, 0.98], [0.93, 1.03, 1.22], [1.08, 1.12, 1.25], [0.86, 0.93, 1.06], [1.06, 1.02, 1.02]], BANDS = [[0.42, 0.52, 0.66], [0.72, 0.5, 0.36], [0.4, 0.56, 0.5], [0.55, 0.55, 0.6]];  // 아파트 단지마다 다른 칠: 바탕, 옆벽의 띠
 const VILLA = [10.8, 9, 3, 3];  // 빌라 그림 한 장의 [가로, 세로 m, 칸, 층]
-const solid = new Set();  // 버스길 둘레에서 건물·옆길·물이 있는 4 m 칸. 빈터에 나무와 차를 둘 때 피한다
+const solid = new Set();  // 선로와 버스길 둘레에서 건물·옆길·물이 있는 4 m 칸. 빈터에 나무와 차를 둘 때 피한다
 function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
   win = [q0, q1];
-  town.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); town.clear();
+  town.traverse(o => { if (o.geometry && o.geometry !== BOX && o.geometry !== TUFT) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); town.clear();
   const add = (m, o, b) => {  // b: { p 자리, u 그림 자리, c 색, i 순서 }
     if (!b.i.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); if (b.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, b.c.length / b.p.length * 3));
@@ -444,11 +462,24 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
     const h = [rise(ax, ay), rise(bx, by)], l = Math.hypot(bx - ax, by - ay); quad(side, [ax, h[0] - 0.2, ay, 0, 0], [bx, h[1] - 0.2, by, l / 8, 0], [bx, h[1] + 0.9, by, l / 8, 0.13], [ax, h[0] + 0.9, ay, 0, 0.13]);
   });
   solid.clear(); solid.big = [];  // 큰 강은 칸을 다 칠하면 몇 초가 걸려 모양째로 들고 있는다
-  if (line.bus) {
+  {
     const mark = (x, y) => solid.add(`${Math.floor(x / 4)},${Math.floor(y / 4)}`);
     for (const P of [...homes.map(([, , ...a]) => pairs(a, 0.1)), ...waters]) { if (!P.some(([x, y]) => gap(x, y) < 100)) continue; const bx = P.map(p => p[0]), by = P.map(p => p[1]); if (area(P) > 40000) { solid.big.push(P); continue; } P.forEach(p => mark(...p)); for (let x = Math.min(...bx); x < Math.max(...bx); x += 3) for (let y = Math.min(...by); y < Math.max(...by); y += 3) if (within(P, x, y)) mark(x, y); }
     for (const { w, P, S } of roads) P.forEach(([bx, by], i) => { if (!i) return; const [ax, ay] = P[i - 1], l = S[i] - S[i - 1]; if (gap(bx, by) > 100 && gap(ax, ay) > 100) return; for (let d = 0; d < l; d += 3) for (let e = -w / 2 - 1; e <= w / 2 + 1; e += 3) mark(ax + (bx - ax) * d / l + (by - ay) / l * e, ay + (by - ay) * d / l - (bx - ax) / l * e); });
+    for (const a of geo.y ?? []) if (seen(a, 0, 0.1)) pairs(a, 0.1).forEach(([bx, by], i, P) => { if (!i) return; const [ax, ay] = P[i - 1], l = Math.hypot(bx - ax, by - ay); for (let d = 0; d < l; d += 3) for (const e of [-3, 0, 3]) mark(ax + (bx - ax) * d / l + (by - ay) / l * e, ay + (by - ay) * d / l - (bx - ax) / l * e); });
   }
+  const bush = [], shed = [];
+  if (!line.bus) part.forEach(([x, y, q], i) => {  // 전철 선로 옆 빈터: 세워 둔 차, 텃밭, 덤불, 창고. 지도에 없는 어림이다
+    if (i % 2 || i < 2 || !spanOf(OPEN, q)) return; const [ax, ay] = part[i - 2], l = Math.hypot(x - ax, y - ay) || 1, ux = (x - ax) / l, uy = (y - ay) / l, turn = Math.atan2(uy, ux);
+    for (const f of [-1, 1]) for (let e = 19; e < 92; e += 9) {
+      const px = x + uy * f * e, py = y - ux * f * e, h = rise(px, py), k = Math.abs(Math.sin(Math.floor(px / 45) * 12.9 + Math.floor(py / 45) * 78.2) * 43758.5) % 1; if (h > 1 || wide(px, py) || gap(px, py) < 15) continue;
+      const open = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].every(([a, b]) => !solid.has(`${Math.floor((px + a) / 4)},${Math.floor((py + b) / 4)}`)) && !solid.big.some(P => within(P, px, py)); if (!open || lawns.some(P => within(P, px, py)) || waters.some(P => [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].some(([a, b]) => within(P, px + a, py + b)))) continue;
+      if (k < 0.16) { for (let n = -3; n < 4; n++) if (r() < 0.6 && autos.length < 3000) autos.push([px + ux * n * 2.6, h, py + uy * n * 2.6, turn + (r() < 0.5 ? 0 : Math.PI)]); }
+      else if (k < 0.52) for (let n = 0; n < 9; n++) bush.push([px + (r() - 0.5) * 19, py + (r() - 0.5) * 8, 0.8 + r() * 1.6]);
+      else if (k < 0.62) { if (e % 2) shed.push([px, h + 1.3, -py, turn, 6, 2.6, 2.4, [0x3f6b94, 0x8f4a38, 0xb9bcb8, 0x5b7a5e][Math.floor(r() * 4)]]); }
+      else if (k < 0.85) { tree.push([px + (r() - 0.5) * 8, h, py + (r() - 0.5) * 6, 5 + r() * 5]); for (let n = 0; n < 4; n++) bush.push([px + (r() - 0.5) * 18, py + (r() - 0.5) * 8, 0.6 + r()]); }
+    }
+  });
   const yard = bag(), iron = bag();  // 옆에 나란한 다른 선로: 바닥 그림에서 선로 하나 폭만 쓴다
   for (const a of geo.y ?? []) if (seen(a, 0, 0.1)) {
     let d = 0; const P = pairs(a, 0.1);
@@ -466,31 +497,34 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
     const q = r() * 6.3, d = 5 + r() * 9, u = x + Math.cos(q) * d, v = y + Math.sin(q) * d; if (r() < 0.6 && around(u, v) && gap(u, v) > 20) tree.push([u, rise(u, v), v, 5 + r() * 6]);
   }
   {
-    const g = new THREE.BufferGeometry(), p = [], u = []; for (const [cx, cz] of [[0.5, 0], [0, 0.5]]) for (const [f, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { p.push(cx * f, y, cz * f); u.push((f + 1) / 2, y); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+    const g = TUFT;
     const kinds = [[], [], [], []]; for (const t of tree) kinds[r() < 0.75 ? [0, 1, 1, 2][Math.abs(Math.floor(t[0] / 400) * 5 + Math.floor(t[2] / 400) * 3) % 4] : Math.floor(r() * 4)].push(t);  // 한 동네는 한 가지가 많고 가끔 섞인다
-    kinds.forEach((all, n) => spread(all, 2, 1300, v => { const im = new THREE.InstancedMesh(g.clone(), M.trees[n], v.length), o = new THREE.Object3D(), c = new THREE.Color(); v.forEach(([x, y, z, h], k) => { o.position.set(x, y, -z); o.rotation.y = r() * 3; o.scale.set(h * 0.9, h, h * 0.9); o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, c.setHSL(0.13 + r() * 0.1, 0.25, 0.62 + r() * 0.25)); }); town.add(im); }));
+    kinds.forEach((all, n) => spread(all, 2, 1300, v => { const im = new THREE.InstancedMesh(g, M.trees[n], v.length), o = new THREE.Object3D(), c = new THREE.Color(); v.forEach(([x, y, z, h], k) => { o.position.set(x, y, -z); o.rotation.y = r() * 3; o.scale.set(h * 0.9, h, h * 0.9); o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, c.setHSL(0.13 + r() * 0.1, 0.25, 0.62 + r() * 0.25)); }); town.add(im); }));
   }
   {
-    const g = new THREE.BufferGeometry(), p = [], c = [], part = (w, y0, y1, d, z, v, top) => { const a = new THREE.BoxGeometry(w, y1 - y0, d).toNonIndexed().translate(0, (y0 + y1) / 2, z).attributes.position.array; p.push(...a); for (let k = 0; k < 36; k++) { const f = Math.floor(k / 6), q = (f === 2 ? top : [0.8, 0.8, 1, 0.4, 0.7, 0.7][f] * v); c.push(q, q, q); } };
-    part(1.8, 0.35, 0.95, 4.5, 0, 0.9, 1); part(1.6, 0.95, 1.5, 2.6, 0.2, 0.18, 0.95); part(1.82, 0, 0.35, 4, 0, 0.08, 0.1);
-    for (let k = 0; k < p.length; k += 3) if (p[k + 1] > 1.4) { p[k] *= 0.84; p[k + 2] = 0.2 + (p[k + 2] - 0.2) * 0.66; }  // 지붕 쪽을 좁혀 유리를 눕힌다
+    const p = [], c = [], g = new THREE.BufferGeometry(), wide = (z, y) => (0.9 - 0.42 * Math.max(0, y - 0.92)) * (1 - 0.13 * Math.max(0, Math.abs(z) - 1.5)), tri = (v, ...q) => { for (const e of q) { p.push(...e); c.push(v[0], v[1], v[2]); } };
+    const hull = (pts, v, k = 1) => { const q = pts.map(([z, y]) => new THREE.Vector2(z, y)); for (const e of [-1, 1]) for (const f of THREE.ShapeUtils.triangulateShape(q, [])) tri(v, ...f.map(n => [e * k * wide(...pts[n]), pts[n][1], pts[n][0]])); pts.forEach((a, n) => { const b = pts[(n + 1) % pts.length], [x0, x1] = [k * wide(...a), k * wide(...b)]; tri(v, [-x0, a[1], a[0]], [x0, a[1], a[0]], [x1, b[1], b[0]], [-x0, a[1], a[0]], [x1, b[1], b[0]], [-x1, b[1], b[0]]); }); };
+    hull([[2.28, 0.3], [2.3, 0.7], [2.1, 0.9], [1.2, 0.98], [-1.1, 0.95], [-2.0, 0.78], [-2.3, 0.62], [-2.28, 0.3]], [1, 1, 1]); hull([[1.75, 0.94], [0.85, 1.4], [-0.3, 1.43], [-1.25, 0.92]], [0.07, 0.08, 0.1], 0.97); hull([[0.8, 1.41], [0.6, 1.47], [-0.15, 1.48], [-0.35, 1.42]], [1, 1, 1], 0.98);
+    for (const z of [1.42, -1.4]) for (const x of [-0.9, 0.9]) for (const [r0, o, v] of [[0.35, 0.01, [0.03, 0.03, 0.035]], [0.21, 0.02, [0.45, 0.47, 0.5]]]) for (let k = 0; k < 8; k++) { const a = n => [x + Math.sign(x) * o, 0.34 + r0 * Math.cos(n * Math.PI / 4), z + r0 * Math.sin(n * Math.PI / 4)]; tri(v, [x + Math.sign(x) * o, 0.34, z], a(k), a(k + 1)); }
+    for (const x of [-0.6, 0.6]) for (const [z, y, v] of [[2.32, 0.76, [0.9, 0.04, 0.03]], [-2.32, 0.6, [1.2, 1.2, 1.1]]]) tri(v, ...[[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].map(([u, w]) => [x + u * 0.2, y + w * 0.06, z]));
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    const o = new THREE.Object3D(), t = new THREE.Color(), hue = [0xf2f2f0, 0xf2f2f0, 0xc4c8cc, 0x6b7075, 0x2a2c2f, 0x2a2c2f, 0x7a2626, 0x2b4a78, 0xe0761e]; spread(autos, 2, 800, v => { const im = new THREE.InstancedMesh(g.clone(), M.car, v.length); v.forEach(([x, y, z, a], k) => { o.position.set(x, y, -z); o.rotation.y = a; o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, t.set(hue[Math.floor(r() * hue.length)])); }); town.add(im); });
+    const o = new THREE.Object3D(), t = new THREE.Color(), hue = [0xf2f2f0, 0xf2f2f0, 0xc4c8cc, 0x6b7075, 0x2a2c2f, 0x2a2c2f, 0x7a2626, 0x2b4a78, 0xe0761e]; spread(autos, 2, 800, v => { const im = new THREE.InstancedMesh(g.clone(), M.auto, v.length); v.forEach(([x, y, z, a], k) => { o.position.set(x, y, -z); o.rotation.y = a; o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, t.set(hue[Math.floor(r() * hue.length)])); }); town.add(im); });
   }
 
   // 건물: 바닥 모양은 지도 그대로, 높이는 층수가 적힌 것만 실제. 1.2 km 칸으로 나눠 안 보이는 칸은 건너뛴다
-  const SIZE = [[16.3, 17.4], [21.8, 16], [13.1, 10.8], [10.4, 8.7], VILLA], BAY = [2, 1, 3, 4, VILLA[2]], FLOOR = [6, 4, 3, 3, VILLA[3]], bins = new Map(), shops = bag(), plates = bag(); let dong = 0;  // 그림 한 장의 [가로, 세로] m 와 그 안의 칸·층 수
+  const SIZE = [[16.3, 17.4], [21.8, 16], [13.1, 10.8], [10.4, 8.7], VILLA, [27, 16.8], [10.4, 14.2], [18.6, 18]], BAY = [2, 1, 3, 4, VILLA[2], 2, 1, 1], FLOOR = [6, 4, 3, 3, VILLA[3], 6, 5, 5], BLANK = { 0: [0.585, 0.6], 5: [0.122, 0.134], 6: [0.168, 0.196] }, bins = new Map(), shops = bag(), plates = bag(); let dong = 0;  // 그림 한 장의 [가로, 세로] m 와 그 안의 칸·층 수
   for (const [h, sort, ...a] of homes) {
     if (line.bus && GATES.some(([x, y]) => within(pairs(a, 0.1), x, y))) continue;  // 성문은 따로 세운다
     const kind = sort === 3 && Math.abs(a[0] * 7 + a[1]) % 10 < 4 ? 4 : sort; let P = pairs(a, 0.1);  // 벽돌집 열에 넷은 돌로 마감한 빌라로 그린다 if (THREE.ShapeUtils.area(P.map(p => new THREE.Vector2(...p))) < 0) P = P.reverse();
-    const y = Math.min(...P.map(p => rise(...p))), key = `${Math.floor(P[0][0] / 1200)},${Math.floor(P[0][1] / 1200)}`; if (!bins.has(key)) bins.set(key, [bag(), bag(), bag(), bag(), bag(), bag()]);
-    const B = bins.get(key), [tw, th] = SIZE[kind], v1 = Math.max(1, Math.round(h / th * FLOOR[kind])) / FLOOR[kind], t = 0.82 + r() * 0.26, warm = (r() - 0.5) * 0.1, tint = [t + warm, t, t - warm], off = Math.floor(r() * BAY[kind]) / BAY[kind];
+    const y = Math.min(...P.map(p => rise(...p))), key = `${Math.floor(P[0][0] / 1200)},${Math.floor(P[0][1] / 1200)}`; if (!bins.has(key)) bins.set(key, [...M.walls, M.roof].map(bag));
+    const spot = Math.abs(Math.floor(P[0][0] / 260) * 7 + Math.floor(P[0][1] / 260) * 13), dice = Math.abs(a[0] * 3 + a[1]) % 10, skin = kind === 0 ? [5, 0, 6, 5, 6][spot % 5] : kind === 2 && h > 9 && dice < 4 || kind === 1 && dice < 3 ? 7 : kind;  // skin: 겉면 그림. 아파트는 단지마다, 상가와 사무실은 건물마다 다르다
+    const B = bins.get(key), ROOF = B[M.walls.length], [tw, th] = SIZE[skin], v1 = Math.max(1, Math.round(h / th * FLOOR[skin])) / FLOOR[skin], t = 0.82 + r() * 0.26, warm = (r() - 0.5) * 0.1, tint = kind ? [t + warm, t, t - warm] : (skin ? [[1, 1, 1], [0.95, 0.98, 1.02], [1.02, 0.99, 0.93]] : PAINTS)[spot % (skin ? 3 : PAINTS.length)].map(q => q * (0.96 + warm * 0.4)), off = Math.floor(r() * BAY[skin]) / BAY[skin];
     P.forEach(([ax, ay], i) => {
       const [bx, by] = P[(i + 1) % P.length], l = Math.hypot(bx - ax, by - ay); if (l < 0.3) return;
-      const sun = 0.68 + 0.34 * Math.max(-0.5, ((by - ay) * 0.45 + -(bx - ax) * -0.89) / l), f = tint.map(q => q * sun), d = f.map(q => q * 0.72);  // 남서쪽에서 드는 해
-      const blankWall = kind === 0 && l < 15, u = Math.max(1, Math.round(l / tw * BAY[kind])) / BAY[kind], [u0, u1] = blankWall ? [0.585, 0.6] : [off, off + u];
-      quad(B[kind], [ax, y, ay, u0, 0, d], [bx, y, by, u1, 0, d], [bx, y + h, by, u1, v1, f], [ax, y + h, ay, u0, v1, f]);
+      const f = tint, d = f.map(q => q * 0.72);  // 아래로 갈수록 때가 타고 어둡다
+      const blankWall = kind === 0 && l < 15, u = Math.max(1, Math.round(l / tw * BAY[skin])) / BAY[skin], blank = BLANK[skin], [u0, u1] = blankWall ? blank : skin === 7 && l < 9 ? [0, 0.268] : skin === 6 && l < 5 ? blank : [off, off + u];
+      quad(B[skin], [ax, y, ay, u0, 0, d], [bx, y, by, u1, 0, d], [bx, y + h, by, u1, v1, f], [ax, y + h, ay, u0, v1, f]);
+      if (blankWall && l > 7 && h > 20) { const k = tint.map((q, n) => q * BANDS[spot % BANDS.length][n]), t = [0.34, 0.66].map(q => [ax + (bx - ax) * q + (by - ay) / l * 0.05, ay + (by - ay) * q - (bx - ax) / l * 0.05]); quad(B[skin], [t[0][0], y, t[0][1], blank[0], 0, k], [t[1][0], y, t[1][1], blank[1], 0, k], [t[1][0], y + h, t[1][1], blank[1], v1, k], [t[0][0], y + h, t[0][1], blank[0], v1, k]); }
       // 길가 쪽 벽에 붙는 것: 가게와 간판, 실외기, 아파트 동 번호. 모두 어림
       const tx = (bx - ax) / l, ty = (by - ay) / l, ox = ty, oy = -tx, mx = (ax + bx) / 2, my = (ay + by) / 2;
       const on = (b, t0, t1, out, y0, y1, [u, w, u2, w2], c) => quad(b, ...[[t0, y0, u, w], [t1, y0, u2, w], [t1, y1, u2, w2], [t0, y1, u, w2]].map(([t, e, p, q]) => [ax + tx * t + ox * out, y + e, ay + ty * t + oy * out, p, q, c]));
@@ -498,7 +532,7 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
       if (kind === 0) { if (l > 8 && l < 15 && h > 20 && around(mx, my)) { const n = String(101 + dong++ % 24); for (let k = 0; k < 3; k++) on(plates, l / 2 - 3.3 + k * 2.2, l / 2 - 1.1 + k * 2.2, 0.06, h - 7.5, h - 3.8, [n[k] * 100 / 1024 + 0.004, 0.002, (+n[k] + 1) * 100 / 1024 - 0.004, 0.06], [1, 1, 1]); } return; }
       if (l < 4 || !around(mx, my)) return;
       const [far, q] = closest(mx, my); if (far > 72) return; const [px, py] = track(q); if (((px - mx) * ox + (py - my) * oy) / (far || 1) < 0.25) return;
-      const n = Math.max(1, Math.round(l / 4.6)), unit = l / n, fh = th / FLOOR[kind], busy = kind === 1 ? 0.45 : kind === 2 ? 0.95 : 0.6; if (r() > (kind === 1 ? 0.8 : 0.93)) return;
+      const n = Math.max(1, Math.round(l / 4.6)), unit = l / n, fh = th / FLOOR[skin], busy = kind === 1 ? 0.45 : kind === 2 ? 0.95 : 0.6; if (r() > (kind === 1 ? 0.8 : 0.93)) return;
       for (let k = 0; k < n; k++) {
         const t = k * unit, v = 0.8 + r() * 0.3, c = [v, v, v], s3 = Math.floor(r() * 3) / 3; on(shops, t + 0.05, t + unit - 0.05, 0.1, 0, 3.1, [s3, 0, s3 + 1 / 3, 1], c);
         if (r() < busy) on(plates, t + 0.12, t + unit - 0.12, 0.24, 3.12, 4.05, cellOf(), [1, 1, 1]); else on(shops, t + 0.05, t + unit - 0.05, 0.12, 3.1, 4.05, [0.02, 0.97, 0.03, 0.98], [0.75, 0.75, 0.75]);
@@ -508,10 +542,14 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
         }
       }
     });
-    const green = kind === 3 || kind === 2 && r() < 0.5, rc = green ? [t, t, t] : [0.95 * t, 0.62 * t, 0.68 * t]; slab(B[5], P, y + h, rc, 8);
+    const green = kind === 3 || kind === 2 && r() < 0.5, rc = green ? [t, t, t] : [0.95 * t, 0.62 * t, 0.68 * t]; slab(ROOF, P, y + h, rc, 8);
+    if (kind < 4) P.forEach(([ax, ay], i) => {  // 옥상 가장자리 난간벽
+      const [bx, by] = P[(i + 1) % P.length], l = Math.hypot(bx - ax, by - ay); if (l < 0.3) return; const e = kind === 0 ? 1.3 : 0.9, k = [0.85, 0.85, 0.84], nx = (by - ay) / l * 0.12, ny = -(bx - ax) / l * 0.12;
+      quad(ROOF, [ax + nx, y + h - 0.35, ay + ny, 0, 0, k], [bx + nx, y + h - 0.35, by + ny, l / 8, 0, k], [bx + nx, y + h + e, by + ny, l / 8, 0.15, k], [ax + nx, y + h + e, ay + ny, 0, 0.15, k]);
+    });
     // 옥탑: 계단실이나 물탱크실
     const cx = P.reduce((q, p) => q + p[0], 0) / P.length, cy = P.reduce((q, p) => q + p[1], 0) / P.length, z = kind === 0 ? 3 : 1.7, hh = kind < 2 ? 4 : 2.6, sq = [[cx - z, cy - z], [cx + z, cy - z], [cx + z, cy + z], [cx - z, cy + z]];
-    sq.forEach(([ax, ay], i) => { const [bx, by] = sq[(i + 1) % 4], s = [0.95, 0.75, 0.55, 0.7][i]; quad(B[5], ...[[ax, y + h, ay], [bx, y + h, by], [bx, y + h + hh, by], [ax, y + h + hh, ay]].map((q, k) => [...q, (k === 1 || k === 2) * z / 4, (k > 1) * hh / 8, [1.4 * s, 0.95 * s, 1.0 * s]])); }); slab(B[5], sq, y + h + hh, rc, 8);
+    sq.forEach(([ax, ay], i) => { const [bx, by] = sq[(i + 1) % 4], s = 0.8; quad(ROOF, ...[[ax, y + h, ay], [bx, y + h, by], [bx, y + h + hh, by], [ax, y + h + hh, ay]].map((q, k) => [...q, (k === 1 || k === 2) * z / 4, (k > 1) * hh / 8, [1.4 * s, 0.95 * s, 1.0 * s]])); }); slab(ROOF, sq, y + h + hh, rc, 8);
     if (kind > 1 && h > 5 && around(cx, cy) && gap(cx, cy) < 100) {  // 옥상 물탱크·실외기·안테나
       const top = y + h, a = Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]), at = (u, v) => [cx + Math.cos(a) * u - Math.sin(a) * v, -(cy + Math.sin(a) * u + Math.cos(a) * v)], t = r();
       if (t < 0.6) { const [x, q] = at(0, 0), k = 1.5 + r() * 0.7; tube.push([x, top + hh + k * 0.5, q, 0, k * 1.15, k, k * 1.15, t < 0.3 ? 0x3f7fc0 : t < 0.45 ? 0xdcb63c : 0xb9c0c4]); }
@@ -522,6 +560,8 @@ function scenery(q0, q1) {  // 선로 거리 q0 ~ q1 둘레만 만든다
   for (const B of bins.values()) { const n = town.children.length; B.forEach((b, k) => add(M.walls[k] ?? M.roof, 0, b)); for (const o of town.children.slice(n)) o.userData.spot = 2600; }
   if (line.bus) gates({ mat, tex, box }, { add, bag, quad, rise, gap });
   add(M.store, 0, shops); add(M.plate, 0, plates); spread(gear, 2, 450, v => swarm(town, SBOX, v)); spread(tube, 2, 600, v => swarm(town, SCYL, v));
+  spread(shed, 2, 700, v => swarm(town, SBOX, v));
+  spread(bush, 1, 500, v => { const im = new THREE.InstancedMesh(TUFT, M.bush, v.length), o = new THREE.Object3D(), c = new THREE.Color(); v.forEach(([x, y, h], k) => { o.position.set(x, rise(x, y) - 0.1, -y); o.rotation.y = r() * 3; o.scale.set(h * 1.5, h, h * 1.5); o.updateMatrix(); im.setMatrixAt(k, o.matrix); im.setColorAt(k, c.setHSL(0.16 + r() * 0.1, 0.3, 0.42 + r() * 0.3)); }); town.add(im); });
   const wires = new THREE.BufferGeometry(); wires.setAttribute('position', new THREE.Float32BufferAttribute(cable, 3)); town.add(new THREE.LineSegments(wires, M.cable));
 }
 
@@ -563,7 +603,7 @@ const LANDS = [[TOWERS.namsan, 150, [[6, 5, 0, 135, 0xd9d6cc, 12], [15, 17, 112,
   skyM.map.wrapS = THREE.MirroredRepeatWrapping; skyM.map.wrapT = THREE.ClampToEdgeWrapping; skyM.map.repeat.set(4, 1);
   const s = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2), skyM), uv = s.geometry.attributes.uv;
   for (let k = 0; k < uv.count; k++) uv.setY(k, Math.min(1, Math.asin(clamp(s.geometry.attributes.position.getY(k) / 1000, 0, 1)) / 0.95));
-  s.renderOrder = -20; dome.add(s); scene.add(dome);
+  s.renderOrder = -20; dome.add(s); scene.add(dome); sunSky(skyM);
 }
 
 // ── 역. 정차 위치 stop 에서 뒤로 열차 길이만큼. up: 바깥에 있는 역, low: 그중 땅 위 역, isl: 두 선로 사이에 승강장이 있는 섬식 역. 나머지는 상대식 ──
@@ -651,7 +691,7 @@ function build() {
   const seg = st[S.i], L = seg.dist, j = nx(S.i), s0 = -PRE, s1 = L + POST;
   buildPath(S.i, L);
   cover(S.i);
-  town.position.set(-orig[0], 0, orig[1]);
+  town.position.set(-orig[0], 0, orig[1]); casts(town); sun.redo();
   S.ot = -25 * rng(S.i + 101)();  // 우리가 움직이고 0~25초 뒤에 마주 오는 열차가 떠난다
   const ends = OPEN.map(([a, b]) => { const k = toS(a); return [k, line.loop ? (toS(b) < k ? k + b - a : toS(b)) : toS(b)]; }).filter(([a, b]) => b > s0 && a < s1);  // 이 구간에서 본 지상 구간
   const open = ends.map(([a, b]) => [Math.max(a, s0), Math.min(b, s1)]), tun = open.reduce(minus, [[s0, s1]]);
@@ -706,10 +746,17 @@ function build() {
     for (let s = Math.ceil(a / 10) * 10; s < b; s += 10) for (const c of [0, -4.2]) drop.push([s, c, (5.3 + sag(s)) / 2, 0.015, sag(s) - 5.3, 0.015]);
     boxes(M.pole, pole); boxes(M.wireO, drop);
   }
+  const plat = s => sides.some(([u, v]) => s > u && s < v);
   for (const [a, b] of low) {  // 땅 위 선로: 자갈 어깨와 풀 난 둑
-    const plat = s => sides.some(([u, v]) => s > u && s < v), R = s => plat(s) ? 8.8 : 5.6, Q = s => plat(s) ? -13 : -9.8;
+    const R = s => plat(s) ? 8.8 : 5.6, Q = s => plat(s) ? -13 : -9.8;
     const toe = (e, d) => s => { const l = e(s) + d * 2.2 * Math.max(0.6, -0.3 - lie(s, e(s) + d * 10)); return [l, lie(s, l) - 0.2]; };
     ribbon(a, b, M.side, [[[2.7, 0], s => [R(s), -0.3]], [[-6.9, 0], s => [Q(s), -0.3]]]); ribbon(a, b, M.bank, [[s => [R(s), -0.3], toe(R, 1)], [s => [Q(s), -0.3], toe(Q, -1)]]);
+  }
+  for (const [a, b] of clear(low)) {  // 뚜껑 덮인 전선 홈통, 기기함, 자갈 가장자리의 풀포기. 자리는 어림
+    ribbon(a, b, M.trough, [[[4.3, 0.06], [4.75, 0.06]], [[4.3, -0.25], [4.3, 0.06]], [[4.75, -0.25], [4.75, 0.06]], [[-8.5, 0.06], [-8.95, 0.06]], [[-8.5, -0.25], [-8.5, 0.06]]]);
+    const kit = [], tuft = [], r = rng(line.id * 53 + S.i); for (let s = Math.ceil(a / 170) * 170 + 60; s < b; s += 170) { const l = r() < 0.5 ? 4.95 : -9.1; if (!plat(s)) kit.push([s, l, 0.6, 0.45, 1.3, 0.8], [s, l, 1.28, 0.55, 0.07, 0.9]); }
+    boxes(M.kit, kit); for (let s = a; s < b; s += 0.4 + r() * 1.1) { const f = r() < 0.5, l = f ? 3.3 + r() * 2.9 + r() * r() * 5 : -7.5 - r() * 2.9 - r() * r() * 5, h = 0.18 + r() * r() * 0.4, n = Math.floor(r() * 4); if (l > 5.6 || l < -9.8) tuft.push([s, l, Math.min(-0.25, lie(s, l) + 0.02), h * 1.7, h * 1.4, n / 4, (n + 1) / 4]); else if (r() < 0.4) tuft.push([s, l, -0.2, h, h * 0.8, n / 4, (n + 1) / 4]); }
+    if (tuft.length) { cards(M.tuft, tuft, 0.5); cards(M.tuft, tuft, 0.5 + Math.PI / 2); }
   }
   for (const [a, b] of clear(low)) {  // 울타리
     const post = []; for (let s = Math.ceil(a / 2.5) * 2.5; s < b; s += 2.5) post.push([s, 5.3, 0.35, 0.06, 1.3, 0.06], [s, -9.5, 0.35, 0.06, 1.3, 0.06]); boxes(M.hand, post);
@@ -735,9 +782,9 @@ function build() {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 5.2), bright({ color: 0xe9f2f8, transparent: true })), p = pt(m - d * 0.6, -2.1);
     g.position.set(p.x, 2.6, p.z); g.rotation.y = -p.h; world.add(g); glares.push([g, m, d]);
   }
-  if (line.bus) { S.lims = []; S.sigs = []; S.heads = []; bus.build(); weld(); return; }
+  if (line.bus) { S.lims = []; S.sigs = []; S.heads = []; bus.build(); weld(); casts(world); return; }
   station(0, S.i, seg);
-  station(L, j, st[j]);
+  station(L, j, st[j]); casts(world);
   S.zone = [L * 0.45, L * 0.45 + 250]; S.lims = []; S.sigs = []; S.heads = [];
   const speedSign = (s, v) => {  // 속도 제한 표지와 바닥 선. v 가 없으면 해제 표지
     ribbon(s, s + 0.4, M.yellow, [[[-1.3, 0.03], [1.3, 0.03]]]);
@@ -776,7 +823,7 @@ const sideTex = (lo, hi, glass, day) => tex(1024, 192, (g, w, h) => {  // 옆면
   }
 });
 const SIDE = [sideTex('#3b3f44', '#666b71', ['#fffaf0', '#ffe9b8'], false), sideTex('#9aa0a5', '#d3d7da', ['#4d5f6e', '#1f2a33'], true)];  // 터널(불 켜진 창), 바깥(어두운 유리)
-const carSide = mat({ map: SIDE[0] }), carRoof = mat({ color: 0x3c4046 }), carEnd = mat({ color: 0x0c0d0f });
+const carSide = mat({ map: SIDE[0], sun: 'glass' }), carRoof = mat({ color: 0x3c4046 }), carEnd = mat({ color: 0x0c0d0f });
 const cars = new THREE.InstancedMesh(BOX, [carSide, carSide, carRoof, carEnd, carEnd, carEnd], 10);
 const face = new THREE.Mesh(new THREE.PlaneGeometry(3, 3.5), mat({ map: tex(512, 600, (g, w, h) => {  // 앞면: 은색 몸통, 검은 유리, 행선지, 전조등
   shade(g, 0, 0, w, h, false, [0, '#6d7277'], [0.12, '#c9cdd0'], [0.5, '#e3e6e8'], [0.88, '#c9cdd0'], [1, '#6d7277']); shade(g, 0, 0.55 * h, w, 0.45 * h, true, [0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.45)']);
@@ -812,7 +859,7 @@ function drawOncoming() {
 }
 
 // 앞차 간격 임무의 앞차: 다음 역에 서 있다가 떠난다. 신호가 열릴 때 꼬리가 승강장을 막 벗어난다
-const fore = new THREE.Group(), foreSide = mat({ map: SIDE[0] }), foreCars = new THREE.InstancedMesh(BOX, [foreSide, foreSide, carRoof, carEnd, carEnd, carEnd], 10), rear = new THREE.Mesh(face.geometry, face.material.clone());
+const fore = new THREE.Group(), foreSide = mat({ map: SIDE[0], sun: 'glass' }), foreCars = new THREE.InstancedMesh(BOX, [foreSide, foreSide, carRoof, carEnd, carEnd, carEnd], 10), rear = new THREE.Mesh(face.geometry, mat({ map: face.material.map }));
 foreCars.frustumCulled = false; fore.add(foreCars, rear); scene.add(fore);
 for (const [x, y, w, h, color] of [[-0.93, -0.93, 0.54, 0.25, 0xff2a1f], [0.93, -0.93, 0.54, 0.25, 0xff2a1f], [0, 1.36, 1.42, 0.3, 0x050505]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), bright({ color })); m.position.set(x, y, 0.02); rear.add(m); }  // 후미등 둘. 행선지판은 반대 방향 글자라 가린다
 function drawFore() {
@@ -1386,6 +1433,7 @@ function draw() {
     rain.material.opacity = 0.4 * wet; rain.rotation.set(-Math.min(0.9, Math.atan(S.v / 14)), -p.h, 0);  // 달릴수록 빗줄기가 앞에서 들이친다
     rain.position.copy(camera.position); rain.translateY(-performance.now() / 1000 * 16 % 12);
   }
+  sun.draw(camera.position.x, camera.position.z, p.h, day, wet, town.position);
   dome.position.copy(camera.position); if (day > 0) { skyline(orig[0] + camera.position.x, orig[1] - camera.position.z); for (const o of LANDS) for (const m of o.g.userData.parts) m.material.color.copy(m.userData.color).multiplyScalar(day).lerp(scene.background, Math.max(o.fog, 0.7 * wet)); } BEAM.value = 1 - 0.8 * day;
   for (const [g, m, d] of glares) { g.visible = (S.s - m) * d > 0; g.material.opacity = 1 - smooth(0.02, 0.85, day); }  // 터널 안에서만 눈부시게 보인다
   if (!line.bus) { drawOncoming(); drawFore(); } S.heads.forEach((m, k) => { m.material = HEAD[aspect(k)]; });

@@ -8,7 +8,7 @@ export default function makeStreet(g, R) {
   const SPEED = [30, 40, 50, 60];
   const D = {
     dots: mat({ map: tex(64, 64, (c, w) => { box(c, '#d9a91c', 0, 0, w, w); box(c, '#b98d12', 0, 0, w, 2); for (const x of [12, 32, 52]) { box(c, '#f0c945', x - 5, 6, 10, w - 14); } }) }),
-    hedge: mat({ map: photo('forest', 0.4, 2), color: 0xb9c6a2 }), sign: mat({ alphaTest: 0.5, map: strip8(128, (c, k) => {
+    hedge: mat({ map: photo('forest', 0.4, 2), color: 0xb9c6a2, sun: 'soil' }), sign: mat({ alphaTest: 0.5, map: strip8(128, (c, k) => {
       const ring = (edge, face) => { c.fillStyle = edge; c.beginPath(); c.arc(0, 0, 62, 0, 7); c.fill(); c.fillStyle = face; c.beginPath(); c.arc(0, 0, 47, 0, 7); c.fill(); };
       if (k < 4) { ring('#d3222a', '#fff'); c.fillStyle = '#111'; F(c, 60); c.fillText(SPEED[k], 0, 5); }
       else if (k === 4) { ring('#d3222a', '#1f57a8'); c.strokeStyle = '#d3222a'; c.lineWidth = 13; c.beginPath(); c.moveTo(-36, -36); c.lineTo(36, 36); c.stroke(); c.fillStyle = '#fff'; F(c, 27); c.fillText('주정차', 0, -12); c.fillText('금지', 0, 18); }
@@ -25,15 +25,15 @@ export default function makeStreet(g, R) {
       if (k > 3) { c.scale(1, 2.4); F(c, 88); c.fillText(SPEED[k - 4], 0, 4); }
     }) }),
     hole: flatlay({ alphaTest: 0.5, color: 0xffffff, map: tex(128, 128, (c, w) => { c.clearRect(0, 0, w, w); c.fillStyle = '#4b4d50'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#5e6064'; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.fill(); for (let k = 0; k < 9; k++) box(c, '#45474a', 18, 20 + k * 10, 92, 3); }) }),
-    patch: flatlay({ map: photo('ground', 0.4, 0.5), color: 0x66686c }), roof: mat({ color: 0x3c4650 }), blue: mat({ color: 0x2a5c9c }), stair: mat({ color: 0x1b1d20 }),
+    patch: flatlay({ map: photo('asphalt', 0.8, 2), color: 0x66686c, sun: 'tar damp' }), roof: mat({ color: 0x3c4650 }), blue: mat({ color: 0x2a5c9c }), stair: mat({ color: 0x1b1d20 }),
   };
-  D.sign.onBeforeCompile = g.plain;
+  { const before = D.sign.onBeforeCompile; D.sign.onBeforeCompile = (s, r) => { before.call(D.sign, s, r); g.plain(s); }; D.sign.customProgramCacheKey = () => 'sun plain'; }
   const kph = s => Math.round(R.limAt(s) / KMH), cell = k => [k / 8 + 0.002, (k + 1) / 8 - 0.002];
   const hash = n => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
 
   // ── 걷는 사람. 앞모습은 people, 뒷모습과 옆모습은 walk 그림의 여덟 칸 ──
   const NUM = 44; let folk = [], doors = [], bridges = [], dice = Math.random;
-  const crowd = [M.man.map, photo('walk')].map(map => { const n = NUM + 36, q = new THREE.BufferGeometry(), idx = []; for (let k = 0; k < n; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 8), 2)); q.setIndex(idx); const m = new THREE.Mesh(q, mat({ map, alphaTest: 0.5 })); m.frustumCulled = m.visible = false; g.scene.add(m); return { m, q, n: 0 }; });
+  const crowd = [M.man.map, photo('walk')].map(map => { const n = NUM + 36, q = new THREE.BufferGeometry(), idx = []; for (let k = 0; k < n; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 8), 2)); q.setIndex(idx); const m = new THREE.Mesh(q, mat({ map, alphaTest: 0.5, sun: 'leaf' })); m.frustumCulled = m.visible = false; g.scene.add(m); return { m, q, n: 0 }; });
   const edgeOf = p => p.d > 0 ? R.rt : R.outer;
   function spawn(p, s) { p.s = s; p.d = dice() < 0.6 ? 1 : -1; p.go = dice() < 0.5 ? 1 : -1; p.v = 1 + dice() * 0.6; p.off = 2.75 + dice() * 0.9; p.c = Math.floor(dice() * 8); p.h = 1.56 + dice() * 0.26; p.t = dice() * 9; }
   function step(dt) { for (const p of folk) { p.s += p.go * p.v * dt; p.t += dt; if (p.s < S.s - 12 || p.s > S.s + 190) spawn(p, S.s + 90 + dice() * 95); } }
@@ -109,7 +109,7 @@ export default function makeStreet(g, R) {
       }
     });
     woods.forEach((q, k) => { if (q.length) { cards(M.trees[k], q, 0); cards(M.trees[k], q, Math.PI / 2); } });
-    if (cars.length) { const m = new THREE.InstancedMesh(R.car().clone(), M.car, cars.length), o = new THREE.Object3D(), c = new THREE.Color(); cars.forEach(([x, z, h, t], k) => { o.position.set(x, 0, z); o.rotation.y = -h; o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k, c.set(R.tints()[Math.floor(t * R.tints().length)])); }); g.world.add(m); }
+    if (cars.length) { const m = new THREE.InstancedMesh(R.car().clone(), M.auto, cars.length), o = new THREE.Object3D(), c = new THREE.Color(); cars.forEach(([x, z, h, t], k) => { o.position.set(x, 0, z); o.rotation.y = -h; o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k, c.set(R.tints()[Math.floor(t * R.tints().length)])); }); g.world.add(m); }
     // 표지: 제한속도는 값이 바뀌는 곳과 그 뒤 400 m 마다, 횡단보도 표지는 신호 앞에
     const free = (s, d = 1) => segs[d > 0 ? 0 : 1].some(q => s > q[0] + 1 && s < q[1] - 1) && clear(s, d, 3);
     for (let s = Math.ceil(a / 10) * 10, v = 0, last = -1e9; s < b; s += 10) { const k = kph(s); if ((k !== v || s - last > 400) && SPEED.includes(k) && free(s + 3)) { post(s + 3, R.rt(s + 3) + 0.42, SPEED.indexOf(k)); v = k; last = s; } }
