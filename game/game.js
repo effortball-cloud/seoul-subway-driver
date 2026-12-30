@@ -219,6 +219,11 @@ const lit = o => {
   };
   return m;
 };
+const stand = m => {  // 세워 둔 사람 그림이 늘 카메라를 향한다. mid: 가운데 x, z 와 반쪽 폭
+  m.userData.stand = true;
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mid;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec2 us = normalize(cameraPosition.xz - mid.xy);\ntransformed.xz = mid.xy + vec2(us.y, -us.x) * mid.z;'); };
+  return m;
+};
 const bright = o => mat({ fog: false, ...o }), flatlay = o => mat({ depthTest: false, depthWrite: false, ...o });
 const M = {
   // 터널
@@ -227,7 +232,7 @@ const M = {
   // 역
   plat: bright({ map: T.plat }), dots: bright({ map: T.dots }), edge: bright({ map: T.cap, color: 0x8b8782 }), tile: bright({ map: T.tile }), platCeil: bright({ map: T.ceil }), beam: bright({ map: T.beam }), endw: bright({ map: photo('wall'), color: 0xa8a6a0 }),
   psd: bright({ transparent: true, depthWrite: false, map: T.psd }), nose: bright({ color: 0xe9edf0 }), yellow: bright({ color: 0xf5c400 }), poster: bright({ map: T.poster }), seat: bright({ color: 0x9a7650 }), col: bright({ color: 0xc9c6bf }), colBand: bright({ color: 0x00a84d }),
-  man: bright({ map: photo('people'), alphaTest: 0.5 }), manShadow: bright({ map: T.shadow, transparent: true, depthWrite: false }),
+  man: stand(bright({ map: photo('people'), alphaTest: 0.5 })), manShadow: bright({ map: T.shadow, transparent: true, depthWrite: false }),
   // 바깥
   deck: mat({ map: T.bed, color: 0xffffff }), railO: mat({ color: 0xa9b0b6 }), webO: mat({ color: 0x51443b }), wireO: mat({ color: 0x3b3f42 }), para: mat({ map: T.para }), slab: mat({ map: photo('wall', 1, 0.5), color: 0xbdbab4 }), pole: mat({ color: 0x5b6166 }), hand: mat({ color: 0x8b9296 }),
   fence: mat({ map: T.fence, transparent: true, depthWrite: false }), side: mat({ map: photo('ballast', 1.5, 2.5), color: 0xcfc8bf }),
@@ -273,16 +278,17 @@ function boxes(m, list) {  // list: [s, 옆, 높이, 폭, 높이, 길이]
   world.add(im);
 }
 function cards(m, list, face) {  // 세운 판들을 한 덩어리로. list: [s, 옆, 바닥 높이, 폭, 높이, u0, u1]. face: 판이 보는 방향(선로 기준 각도), null 이면 바닥에 눕힌다
-  const pos = [], uv = [], idx = [];
+  const pos = [], uv = [], idx = [], mid = [];
   for (const [s, lat, y, w, h, u0, u1] of list) {
     const p = pt(s, lat), a = p.h + (face ?? 0) * side, c = Math.cos(a) * w / 2, n = Math.sin(a) * w / 2, i = pos.length / 3;
     if (face === null) pos.push(p.x - w / 2, y, p.z - h / 2, p.x + w / 2, y, p.z - h / 2, p.x + w / 2, y, p.z + h / 2, p.x - w / 2, y, p.z + h / 2);
     else pos.push(p.x - c, y, p.z - n, p.x + c, y, p.z + n, p.x + c, y + h, p.z + n, p.x - c, y + h, p.z - n);
-    uv.push(u0, 0, u1, 0, u1, 1, u0, 1); idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    uv.push(u0, 0, u1, 0, u1, 1, u0, 1); idx.push(i, i + 1, i + 2, i, i + 2, i + 3); for (const e of [-1, 1, 1, -1]) mid.push(p.x, p.z, e * w / 2);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); world.add(new THREE.Mesh(g, m));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (m.userData.stand) g.setAttribute('mid', new THREE.Float32BufferAttribute(mid, 3)); g.setIndex(idx); world.add(new THREE.Mesh(g, m));
 }
-function sign(w, h, draw) { const t = tex(512, Math.round(512 * h / w), draw); signTex.push(t); return bright({ map: t }); }
+const plain = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.28);'); };  // 표지 뒷면은 글자 없는 철판
+function sign(w, h, draw) { const t = tex(512, Math.round(512 * h / w), draw), m = bright({ map: t }); signTex.push(t); m.onBeforeCompile = plain; return m; }
 
 // ── 바깥 풍경: 지도에서 뽑은 실제 건물·강·길·공원. 긴 노선은 둘레만 나눠 만든다(build 가 부른다) ──
 const town = new THREE.Group(); scene.add(town);
@@ -632,7 +638,7 @@ function weld() {  // 같은 재질로 그린 띠들을 한 덩어리로 이어 
   const by = new Map(); for (const o of world.children) if (o.isMesh && !o.isInstancedMesh && o.geometry.index && o.geometry !== BOX && !o.userData.live && !o.position.lengthSq() && !o.rotation.y) { const k = `${o.material.uuid} ${o.renderOrder}`; by.has(k) ? by.get(k).push(o) : by.set(k, [o]); }
   for (const list of by.values()) if (list.length > 1) {
     const g = new THREE.BufferGeometry(), idx = []; let n = 0; for (const o of list) { for (const i of o.geometry.index.array) idx.push(i + n); n += o.geometry.attributes.position.count; }
-    for (const [name, size] of [['position', 3], ['uv', 2]]) { const a = new Float32Array(n * size); let k = 0; for (const o of list) { const b = o.geometry.attributes[name].array; a.set(b, k); k += b.length; } g.setAttribute(name, new THREE.BufferAttribute(a, size)); }
+    for (const [name, size] of [['position', 3], ['uv', 2], ...(list[0].material.userData.stand ? [['mid', 3]] : [])]) { const a = new Float32Array(n * size); let k = 0; for (const o of list) { const b = o.geometry.attributes[name].array; a.set(b, k); k += b.length; } g.setAttribute(name, new THREE.BufferAttribute(a, size)); }
     g.setIndex(idx); const m = new THREE.Mesh(g, list[0].material); m.renderOrder = list[0].renderOrder; for (const o of list) { world.remove(o); o.geometry.dispose(); } world.add(m);
   }
 }
@@ -932,10 +938,16 @@ function step(dt) {
   if (S.moved) S.t += dt;
   if (!S.said && S.t > 6 && L - S.s < 1200) { S.said = true; say(notice(nx(S.i))); flash(`이번 역은 ${stName(st[nx(S.i)].name)}입니다. 내리실 문은 ${doorSide(st[nx(S.i)]) === 'right' ? '오른' : '왼'}쪽입니다.`, 6000); }
 
-  if (S.s > L + 150) { S.stops++; S.log.push([st[nx(S.i)].name, Infinity]); S.combo = 0; if (lastSeg()) finish(); else { next(); flash('역을 그냥 지나쳤습니다'); } }  // 무정차 통과 0점
+  if (S.s > L + 150) pass();
   else if (S.v === 0 && S.moved && n <= 0 && S.s - L >= -3) { if (S.pro && S.s - L <= 3) { S.phase = 'open'; S.err = S.s - L; } else arrive(S.s - L); }
 }
 
+const LIVES = 3, missed = () => S.log.filter(([, e]) => e === Infinity).length;
+function pass() {  // 서지 않고 지나쳤다. 0점이고 세 번이면 운행이 끝난다
+  S.stops++; S.log.push([st[nx(S.i)].name, Infinity]); S.combo = 0; beep(220, 196);
+  const left = LIVES - missed(); if (left <= 0 || lastSeg()) return finish();
+  next(); flash(`${line.bus ? '정류장' : '역'}을 그냥 지나쳤습니다. ${left}번 더 지나치면 게임오버입니다`, 6000);
+}
 function arrive(err) {
   const late = S.t - S.ref, e = Math.abs(err);
   // 정차 60(±0.5 m 만점, 3 m에서 0) + 정시 30(±15초 만점) + 승차감 10
@@ -1002,24 +1014,25 @@ function kept() {
 }
 const course = () => `subway.best.${line.id}.${$('from').value}.${$('len').value}${S.pro ? '.pro' : ''}`;
 function finish() {
-  const avg = S.total / S.stops, old = store.get(course()), bg = snap();
+  const avg = S.total / S.stops, old = store.get(course()), bg = snap(), over = missed() >= LIVES;  // 게임오버면 기록도 카드도 남기지 않는다
   if (kept()?.S.run === S.run) store.drop('subway.run');
   S.phase = 'end'; $('card').hidden = true; $('end').hidden = false;
-  if (S.total > old) store.set(course(), S.total);
+  if (!over && S.total > old) store.set(course(), S.total);
+  $('eOver').hidden = !over; $('ePair').hidden = over; $('eGrade').classList.toggle('over', over);
   $('eName').textContent = `${line.name} ${st[+$('from').value].name} → ${st[nx(S.i)].name}`;
-  $('eGrade').textContent = avg >= 100 ? 'S' : avg >= 85 ? 'A' : avg >= 65 ? 'B' : 'C';
+  $('eGrade').textContent = over ? '게임오버' : avg >= 100 ? 'S' : avg >= 85 ? 'A' : avg >= 65 ? 'B' : 'C';
   $('eTotal').textContent = `${S.total}점`;
   $('eGood').textContent = `${S.good} / ${S.stops}`;
   $('eCombo').textContent = `${S.best}회`;
   $('eWon').textContent = S.tried ? `${S.won} / ${S.tried}` : '없음';
   $('ePro').textContent = `${S.broke}번`;
   if (line.bus) { $('eFare').textContent = `${S.rode}명`; $('eMood').textContent = `${Math.round(S.mood)}%`; }
-  $('eBest').textContent = S.total > old ? '새 기록' : `${old}점`;
-  $('eDayN').hidden = $('eDay').hidden = !S.day; if (S.day) { const r = saveToday(); $('eDay').textContent = `최고 ${r.best}점${runText(r.streak)}`; }
-  const d = dared(), friend = d?.score >= 0, gap = friend && S.total - d.score;
+  $('eBest').textContent = !over && S.total > old ? '새 기록' : `${old}점`;
+  $('eDayN').hidden = $('eDay').hidden = over || !S.day; if (S.day && !over) { const r = saveToday(); $('eDay').textContent = `최고 ${r.best}점${runText(r.streak)}`; }
+  const d = dared(), friend = !over && d?.score >= 0, gap = friend && S.total - d.score;
   $('eDareN').hidden = $('eDare').hidden = !friend;
   if (friend) { $('eDare').textContent = `${d.score}점${gap > 0 ? `보다 ${gap}점 높음` : gap < 0 ? `보다 ${-gap}점 낮음` : '과 같음'}`; $('eDare').className = gap > 0 ? 'num win' : gap < 0 ? 'num late' : 'num'; }
-  $('bLink').textContent = '친구에게 도전'; cardOf = saveCard(bg); ui();
+  $('bLink').textContent = '친구에게 도전'; if (!over) cardOf = saveCard(bg); ui();
 }
 
 // ── 결과 카드와 친구 도전 ──
@@ -1054,7 +1067,7 @@ async function sendLink(b, R = cardOf) {
 }
 function snap() {  // 마지막 역에 서 있는 지금 화면. 카드 배경으로 쓴다
   const W = 1080, H = 1350, c = Object.assign(document.createElement('canvas'), { width: W, height: H });
-  draw(); const v = renderer.domElement, k = Math.max(W / v.width, H / v.height); c.getContext('2d').drawImage(v, (W - v.width * k) / 2, (H - v.height * k) / 2, v.width * k, v.height * k);
+  look.x = look.y = 0; draw(); const v = renderer.domElement, k = Math.max(W / v.width, H / v.height); c.getContext('2d').drawImage(v, (W - v.width * k) / 2, (H - v.height * k) / 2, v.width * k, v.height * k);
   return c;
 }
 // 운행 카드 보관함: 서버 없이 이 기기에만 최근 것부터 남긴다. 배경 그림은 줄여서 카드마다 따로 둔다
@@ -1282,7 +1295,7 @@ function setMode(pro) {
   const on = !!LINES[want].bus; document.body.classList.toggle('bus', on);
   for (const e of document.querySelectorAll('[data-bus]')) { e.dataset.rail ??= e.textContent; e.textContent = on ? e.dataset.bus : e.dataset.rail; }  // 버스에서는 말이 다르다
   $('kSteer').textContent = pro ? '핸들' : '차로 바꾸기';
-  $('how').textContent = on ? pro ? '왼쪽·오른쪽을 누르는 동안 옆으로 갑니다. 놓으면 차로에 맞춰 섭니다.' : '핸들은 스스로 돕니다. 왼쪽·오른쪽을 한 번 누르면 차로를 바꿉니다.' : pro ? '곡선 제한속도와 신호를 지키고 출입문도 직접 엽니다.' : '가속과 제동으로 역에 맞춰 세웁니다.';
+  $('how').textContent = (on ? pro ? '왼쪽·오른쪽을 누르는 동안 옆으로 갑니다. 놓으면 차로에 맞춰 섭니다.' : '핸들은 스스로 돕니다. 왼쪽·오른쪽을 한 번 누르면 차로를 바꿉니다.' : pro ? '곡선 제한속도와 신호를 지키고 출입문도 직접 엽니다.' : '가속과 제동으로 역에 맞춰 세웁니다.') + ` 화면을 끌면 둘러봅니다. ${on ? '정류장을' : '역을'} 세 번 지나치면 게임오버입니다.`;
 }
 $('gauge').innerHTML = Array.from({ length: 21 }, (_, k) => `<path d="M0-${k % 2 ? 46 : 43}V-49" transform="rotate(${k * 12 - 120})"/>` + (k % 4 ? '' : `<text transform="rotate(${k * 12 - 120}) translate(0 -34) rotate(${120 - k * 12})">${k * 5}</text>`)).join('') + '<path id="gLim" d="M0-42L-5-52H5Z"/><path id="gV" d="M-1.6 0L0-42L1.6 0Z"/><circle r="4"/>';
 let want = 0;  // 지금 고른 노선
@@ -1315,6 +1328,7 @@ function evText(left) {  // 화면 위 임무 표시줄
 }
 
 function hud() {
+  const gone = missed(); $('miss').hidden = !gone; if (gone) $('miss').textContent = `무정차 ${gone}/${LIVES}`;
   if (line.bus) return bus.hud();
   const left = st[S.i].dist - S.s, rem = S.ref - S.t;
   $('speed').textContent = Math.round(S.v / KMH);
@@ -1348,6 +1362,7 @@ function hudPro(all, lim) {  // 기관사 모드 계기판
   $('doors').hidden = S.phase !== 'open'; $('bHorn').hidden = S.phase !== 'run';
 }
 
+const look = { x: 0, y: 0, id: null };  // 고개를 오른쪽·위로 돌린 각도와 끄는 손가락
 function draw() {
   const w = innerWidth, h = innerHeight;
   if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio()) || camera.aspect !== w / h) {
@@ -1363,7 +1378,8 @@ function draw() {
   scene.fog.near = 12 + (120 - 80 * wet) * day; scene.fog.far = 330 + (2500 - 1500 * wet) * day;
   skyM.color.setScalar(day).lerp(scene.background, wet * 0.85); hillM.color.setScalar(day).lerp(scene.background, 0.7 * wet);
   const p = pt(S.s);
-  if (line.bus) bus.draw(camera); else { camera.position.set(p.x, 2.6, p.z); camera.rotation.set(0, -p.h, 0); }
+  if (line.bus) bus.draw(camera); else { camera.position.set(p.x, 2.6, p.z); camera.rotation.set(0, -p.h, 0, 'YXZ'); }
+  camera.rotation.y -= look.x; camera.rotation.x += look.y;
   const shut = x => x.up && !x.low, roof = (S.s < 10 && shut(st[S.i])) || (S.s > L - PL && shut(st[nx(S.i)]));  // 승강장 지붕 밑
   rain.visible = wet > 0.05 && !roof;
   if (rain.visible) {
@@ -1381,7 +1397,8 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   if (!line) return;  // 첫 노선 지도를 아직 못 받았다
-  if (!S.paused) step(Math.min(0.05, (now - last) / 1000)); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.paused) step(dt);
+  if (look.id === null) { const k = Math.exp(-5 * dt); look.x *= k; look.y *= k; }
   if (snd) drive(snd, snd.c.currentTime);
   draw();
 }
@@ -1414,6 +1431,12 @@ for (const [id, key] of [['bUp', 'up'], ['bDown', 'down'], ['bEb', 'hard'], ['sL
   $(id).addEventListener('pointerdown', e => { if (!line.bus) return; e.preventDefault(); $(id).setPointerCapture(e.pointerId); bus.press(key, true); });
   for (const off of ['pointerup', 'pointercancel', 'lostpointercapture']) $(id).addEventListener(off, () => bus.press(key, false));
 }
+{  // 둘러보기: 화면을 끈 만큼 고개를 돌리고 놓으면 다시 앞을 본다. 자기 차체가 없는 뒤쪽은 막는다
+  const v = $('view'), TURN = 0.006; let x = 0, y = 0;
+  v.addEventListener('pointerdown', e => { if (look.id !== null || e.button) return; look.id = e.pointerId; x = e.clientX; y = e.clientY; v.setPointerCapture(e.pointerId); });
+  v.addEventListener('pointermove', e => { if (e.pointerId !== look.id) return; look.x = clamp(look.x - (e.clientX - x) * TURN, -1.75, 1.75); look.y = clamp(look.y + (e.clientY - y) * TURN, -0.5, 0.6); x = e.clientX; y = e.clientY; });
+  for (const off of ['pointerup', 'pointercancel', 'lostpointercapture']) v.addEventListener(off, e => { if (e.pointerId === look.id) look.id = null; });
+}
 {  // 화면 핸들: 옆으로 끈 만큼 돌고 놓으면 풀린다
   const w = $('wheel'); let x0 = 0;
   w.addEventListener('pointerdown', e => { e.preventDefault(); w.setPointerCapture(e.pointerId); x0 = e.clientX; });
@@ -1437,11 +1460,11 @@ const showSound = () => { $('sound').textContent = $('pSound').textContent = `�
 $('sound').onclick = $('pSound').onclick = () => { say([]); S.sound = !S.sound; store.set('subway.mute', +!S.sound); if (S.phase !== 'menu') unlock(); wake(); showSound(); };
 S.sound = !store.get('subway.mute'); showSound();
 
-const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, depart, next, finish, lastSeg, swarm, SBOX, SCYL, solid, within, get orig() { return orig; },
+const bus = makeBus({ THREE, S, M, T, $, KMH, clamp, smooth, wrap, rng, tex, mat, box, shade, photo, bright, flatlay, pt, ribbon, boxes, cards, sign, flash, say, GRIP, PRE, BOX, scene, clock, beep, arrive, depart, next, pass, stand, plain, lastSeg, swarm, SBOX, SCYL, solid, within, get orig() { return orig; },
   rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, get POST() { return POST; }, get world() { return world; }, get geo() { return geo; }, get line() { return line; }, get st() { return st; }, get flashText() { return flashText; }, get flashUntil() { return flashUntil; } });
 const past = store.read('subway.last'), was = dare ? -1 : LINES.findIndex(l => l.id === past?.id);
 setMode(dare ? dare.pro : !!store.get('subway.pro')); await pick(dare ? dare.k : was >= 0 ? was : LINES.findIndex(l => l.id === 2));  // 지난번 코스. 처음에는 지도가 가벼운 2호선
 if (was >= 0 && want === was && $('from').options[past.from]) { $('from').value = past.from; $('len').value = past.len === 0 ? 0 : 5; best(); }
 [...Object.values(T), ...Object.values(M).map(m => m.map)].forEach(t => t && t.isTexture && renderer.initTexture(t)); renderer.compile(scene, camera);  // 처음 지상으로 나올 때 멈칫하지 않게 미리 올린다
 requestAnimationFrame(frame);
-window.game = { S, bus, camera, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, daily, today, saveToday, best, drawCard, sendLink, album, kept, pause, lobby, resume, get depth() { return depth; }, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용
+window.game = { S, look, pass, bus, camera, renderer, pt, get groups() { return [town, world]; }, get win() { return win; }, rise: (s, l) => { const p = pt(s, l); return rise(p.x + orig[0], orig[1] - p.z); }, step, draw, notch, start, depart, begin, pick, makePlan, quick, target, LINES, EV, jingle, get st() { return st; }, makeSound, drive, oncoming, hiss, arriveSnd, departSnd, notice, say, dared, daily, today, saveToday, best, drawCard, sendLink, album, kept, pause, lobby, resume, get depth() { return depth; }, finish, doorSide, door, horn, hornSnd, setMode, lims, limAt, aspect, pace, held, get gap() { return gap; }, get ctx() { return ctx; }, get snd() { return snd; } };  // 시험용

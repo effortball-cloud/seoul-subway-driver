@@ -48,7 +48,7 @@ export default function makeBus(g) {
   C.guide.map.repeat.y = 5 / 3;
   const P = {
     deck: mat({ color: 0x5c5e62 }), walk: mat({ map: photo('floor', 2, 2.5), color: 0xc9c6c0 }), curb: mat({ color: 0xb9b6ae }), grass: mat({ map: photo('grass', 1, 1), color: 0xd6dcc0 }), glass: mat({ color: 0xbcd3dc, transparent: true, opacity: 0.32, depthWrite: false }),
-    steel: mat({ color: 0x7b848b }), dark: mat({ color: 0x2a2e33 }), wood: mat({ color: 0x9a7650 }), lamp: mat({ color: 0x9aa1a6 }), cone: mat({ color: 0xe8641b }), man: mat({ map: photo('people'), alphaTest: 0.5 }), shadow: mat({ map: T.shadow, transparent: true, depthWrite: false }),
+    steel: mat({ color: 0x7b848b }), dark: mat({ color: 0x2a2e33 }), wood: mat({ color: 0x9a7650 }), lamp: mat({ color: 0x9aa1a6 }), cone: mat({ color: 0xe8641b }), man: g.stand(mat({ map: photo('people'), alphaTest: 0.5 })), shadow: mat({ map: T.shadow, transparent: true, depthWrite: false }),
   };
   const LAMP = ['#ff3b30', '#ffc400', '#2ee66b', '#2ee66b'];
   const HEAD = [[0], [1], [3], [2, 3]].map(on => mat({ fog: false, map: tex(512, 128, (c, w, h) => {  // 가로 신호등: 빨강 노랑 화살표 초록
@@ -239,8 +239,15 @@ export default function makeBus(g) {
   const part = (m, x, y, z, w, h, d, rx = 0, rz = 0) => { const o = new THREE.Mesh(g.BOX, m); o.position.set(x, y, z); o.scale.set(w, h, d); o.rotation.set(rx, 0, rz); cab.add(o); return o; };  // z: 앞머리에서 뒤로
   const cBlack = bright({ color: 0x15171a }), cGray = bright({ color: 0x272b30 }), cEdge = bright({ color: 0x3a4047 }), cTop = bright({ color: 0xb7bcc0 });
   part(cGray, 0, 0.92, 0.32, 2.5, 0.62, 0.62); part(cEdge, 0, 1.235, 0.32, 2.5, 0.02, 0.62); part(cBlack, -0.7, 1.3, 0.42, 0.78, 0.16, 0.34, -0.5);  // 계기판
-  for (const x of [-1.22, 1.22]) { part(cBlack, x * 1.02, 1.95, 0.04, 0.07, 2.1, 0.1); part(cGray, x, 1.0, 1.2, 0.05, 0.5, 2); part(cBlack, x, 2.0, 1.55, 0.05, 2, 0.1); }
-  part(cGray, 0, 3.02, 0.35, 2.5, 0.3, 0.8); part(cTop, 0, 2.98, 1.6, 2.5, 0.1, 1.8); part(cBlack, 0, 1.24, 0.03, 2.5, 0.06, 0.08);
+  for (const x of [-1.22, 1.22]) { part(cBlack, x * 1.02, 1.95, 0.04, 0.07, 2.1, 0.1); part(cBlack, x, 2.0, 1.55, 0.05, 2, 0.1); }
+  part(cGray, 0, 3.02, 0.35, 2.5, 0.3, 0.8); part(cTop, 0, 2.98, 5.2, 2.5, 0.1, 9); part(cBlack, 0, 1.24, 0.03, 2.5, 0.06, 0.08);
+  // 고개를 돌리면 보이는 차 안: 바닥, 앞문 뒤로 이어진 벽과 창틀, 의자, 손잡이 기둥. 모양은 어림
+  const cSeat = bright({ color: 0x2f5f8f }), cPole = bright({ color: 0xd9a520 });
+  part(cEdge, 0, 0.36, 5, 2.5, 0.06, 9.2);
+  for (const x of [-1.22, 1.22]) { part(cGray, x, 0.81, 4.9, 0.08, 0.88, 9.4); part(cGray, x, 2.84, 5.15, 0.08, 0.2, 8.9); for (const z of [2.75, 4.5, 6.3, 8.1]) part(cBlack, x, 2.0, z, 0.05, 1.75, 0.09); }
+  for (const z of [3.6, 4.6, 5.6, 6.6, 7.6]) for (const x of [-0.85, 0.85]) { part(cSeat, x, 0.82, z, 0.62, 0.1, 0.45); part(cSeat, x, 1.16, z + 0.22, 0.62, 0.62, 0.08); }
+  for (const [x, z] of [[0.5, 2.75], [-0.45, 4.5], [0.45, 6.3]]) part(cPole, x, 1.65, z, 0.035, 2.6, 0.035);
+  part(cGray, 0, 1.6, 9.6, 2.5, 2.7, 0.06);
   const cGlass = bright({ map: tex(64, 128, (c, w, h) => { shade(c, 0, 0, w, h, true, [0, '#9fb6c8'], [0.45, '#c8d3da'], [0.5, '#7d8588'], [1, '#4d5154']); box(c, '#5d6a55', w * 0.84, h * 0.1, w * 0.16, h * 0.9); }) });  // 바깥 거울. 비친 모습은 그림이다
   for (const x of [-1.86, 1.7]) { part(cBlack, x, 2.12, -0.34, 0.22, 0.4, 0.1); part(cGlass, x, 2.12, -0.285, 0.18, 0.35, 0.01); part(cBlack, x * 0.86, 2.36, -0.2, 0.5, 0.03, 0.03); }
   const wheel = new THREE.Group(); wheel.position.set(-0.7, 1.42, 0.66); wheel.rotation.set(-0.95, 0, 0, 'YXZ');
@@ -355,7 +362,7 @@ export default function makeBus(g) {
     if (!B.said && S.moved && L - S.s < Math.min(230, L * 0.6)) { B.said = true; say(notice()); flash(`이번 정류장은 ${g.st[S.i + 1].name}입니다`, 5000); }
     if (!S.bell && S.off && S.moved && L - S.s < Math.min(170, L * 0.45)) { S.bell = true; g.beep(1319, 1047); }
     const off = locate(...body(NOSE - 1.6, HALF), S.s); B.gap = edge(off.s) - off.lat; const err = S.s - L;
-    if (err > 30) { S.stops++; S.log.push([g.st[S.i + 1].name, Infinity]); S.combo = 0; please(-15); if (g.lastSeg()) g.finish(); else { g.next(); flash('정류장을 그냥 지나쳤습니다'); } }
+    if (err > 30) { please(-15); g.pass(); }
     else if (S.v < 0.02 && S.moved && Math.abs(err) < REACH && (!S.pro || B.gap < 3) && !hold.up) { S.v = S.a = 0; S.phase = 'open'; S.err = err; }
   }
   const door = () => { if (S.phase === 'open') g.arrive(S.err); else if (S.phase === 'late') { B.run = null; please(-6); flash('손님을 두고 떠납니다', 4000); g.depart(); } };

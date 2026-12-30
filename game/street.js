@@ -27,6 +27,7 @@ export default function makeStreet(g, R) {
     hole: flatlay({ alphaTest: 0.5, color: 0xffffff, map: tex(128, 128, (c, w) => { c.clearRect(0, 0, w, w); c.fillStyle = '#4b4d50'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#5e6064'; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.fill(); for (let k = 0; k < 9; k++) box(c, '#45474a', 18, 20 + k * 10, 92, 3); }) }),
     patch: flatlay({ map: photo('ground', 0.4, 0.5), color: 0x66686c }), roof: mat({ color: 0x3c4650 }), blue: mat({ color: 0x2a5c9c }), stair: mat({ color: 0x1b1d20 }),
   };
+  D.sign.onBeforeCompile = g.plain;
   const kph = s => Math.round(R.limAt(s) / KMH), cell = k => [k / 8 + 0.002, (k + 1) / 8 - 0.002];
   const hash = n => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
 

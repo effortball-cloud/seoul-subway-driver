@@ -27,7 +27,7 @@
   html, body { height: 100%; overflow: hidden; background: #000; color: var(--ink);
     font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
     -webkit-user-select: none; user-select: none; touch-action: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; } canvas:active { cursor: grabbing; }
   .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 
   .top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 12px;
@@ -43,9 +43,10 @@
   #bPause { pointer-events: auto; flex: none; width: 44px; height: 44px; margin: -4px 0 -4px -4px; background: #14171bcc; font-size: 15px; font-weight: 900; letter-spacing: 1px; }
   #toast { position: fixed; z-index: 9; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 12px 18px; border-radius: 99px; background: #f2f4f6; color: #111; font-size: 14px; font-weight: 700; white-space: nowrap; }
 
-  #hint { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px;
+  #hint { pointer-events: none; position: fixed; left: 50%; top: 34%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px;
     background: #000b; border: 1px solid #fff3; font-size: 15px; font-weight: 700; width: max-content; max-width: calc(100% - 32px); text-align: center; word-break: keep-all; }
-  #ev { display: inline-block; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: #ffb020; color: #111; font-size: 13px; font-weight: 800; }
+  #miss { background: #c62828; color: #fff; margin-right: 6px; } #ev { background: #ffb020; color: #111; }
+  #ev, #miss { display: inline-block; margin-top: 10px; padding: 5px 10px; border-radius: 8px; font-size: 13px; font-weight: 800; }
 
   .dash { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 14px;
     padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
@@ -66,6 +67,7 @@
   #steer { display: none; } body.bus #steer { display: flex; align-items: center; justify-content: center; gap: 14px; }
   body.bus #notches, body.bus #gauge, body.bus #nlim, body.bus #bHorn, body.bus #dL, body.bus .keys.rail, body:not(.bus) .keys.road, body.bus .mid p span:not(#score) { display: none; }
   body.bus #hint { top: calc(112px + env(safe-area-inset-top)); }  /* 신호등을 가리지 않게 위로 */
+  @media (orientation: portrait) { body.bus .top:has(#miss:not([hidden]), #ev:not([hidden])) ~ #hint { top: calc(146px + env(safe-area-inset-top)); } }  /* 임무와 무정차 배지를 가리지 않게 */
   body.bus #lamps, body.bus #doors { display: flex; gap: 6px; } body.bus .rule { display: block; } body:not(.bus) .fare { display: none; } body.bus .mid p { justify-content: center; margin-top: 4px; }
   body.bus #doors { position: absolute; left: 16px; right: 16px; top: -78px; justify-content: center; } body.bus .spd { text-align: left; width: auto; min-width: 84px; } body.bus .spd b { font-size: 48px; }
   #steer button { width: 58px; height: 58px; font-size: 11px; font-weight: 700; } #steer button.on { border-color: var(--amber); color: #ffd98a; animation: blink .4s infinite alternate; } @keyframes blink { to { background: #5a430f; } }
@@ -123,6 +125,7 @@
   #cNext { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: #2b2412; border: 1px solid #6b5316; font-size: 13px; line-height: 1.5; word-break: keep-all; }
   #cNext b { display: block; color: var(--amber); font-size: 14px; }
   .grade { font-size: 88px; font-weight: 900; line-height: 1; margin-top: 14px; color: var(--amber); transform-origin: left; animation: pop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1); }
+  .grade.over { font-size: 48px; color: var(--red); letter-spacing: -0.03em; }
   @keyframes pop { from { transform: scale(0.3); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { #cGood, .grade { animation: none; } }
   @media (pointer: coarse) { .keys { display: none; } }
@@ -164,7 +167,7 @@
 <canvas id="view"></canvas>
 
 <div class="top">
-  <div><div class="topl"><button id="bPause" aria-label="운행 멈춤">❚❚</button><span class="badge num" id="way">-</span></div><small data-bus="다음 정류장">다음 역</small><b id="next">-</b><span id="ev" class="num" hidden></span></div>
+  <div><div class="topl"><button id="bPause" aria-label="운행 멈춤">❚❚</button><span class="badge num" id="way">-</span></div><small data-bus="다음 정류장">다음 역</small><b id="next">-</b><span id="miss" class="num" hidden></span><span id="ev" class="num" hidden></span></div>
   <div class="r"><small>정차 위치까지</small><b id="dist" class="num">-</b><small>남은 시간</small><b id="time" class="num">-</b></div>
 </div>
 
@@ -245,6 +248,7 @@
   <div class="box">
     <span class="badge" id="eName">-</span>
     <div class="grade" id="eGrade">-</div>
+    <p id="eOver" hidden><span data-bus="정류장">역</span>을 세 번 지나쳐 운행이 끝났습니다</p>
     <dl>
       <dt>총점</dt><dd id="eTotal" class="num">-</dd>
       <dt>정위치 정차</dt><dd id="eGood" class="num">-</dd>
@@ -258,7 +262,7 @@
       <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
     </dl>
     <button id="again" class="go">다시 운행</button>
-    <div class="pair"><button id="bCard">운행 카드 공유</button><button id="bLink">친구에게 도전</button></div>
+    <div class="pair" id="ePair"><button id="bCard">운행 카드 공유</button><button id="bLink">친구에게 도전</button></div>
     <button id="home" class="sub">로비로 나가기</button>
   </div>
 </div>
