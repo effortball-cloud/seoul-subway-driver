@@ -16,7 +16,7 @@ const GROUND = -12;  // 고가 아래 땅 높이(m), 어림. 지도에 높이가
 const $ = id => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-const S = { phase: 'menu', i: 0, s: 0, v: 0, a: 0, notch: -4, t: 0, moved: false, atc: false, rough: false, said: false, total: 0, stops: 0, k: 0, plan: [null], sound: true, pro: false, lims: [], sigs: [], heads: [], log: [] };
+const S = { phase: 'menu', i: 0, s: 0, v: 0, a: 0, notch: -4, t: 0, moved: false, atc: false, rough: false, said: false, total: 0, stops: 0, k: 0, plan: [null], sound: true, pro: false, lims: [], sigs: [], heads: [], log: [], load: 0, mood: 100 };
 
 // ── 자료: 실제 선로·건물·강·길(geo, © OpenStreetMap)과 재질 그림(img, 로컬 Z-Image) ──
 const blank = Object.assign(document.createElement('canvas'), { width: 4, height: 4 }); blank.getContext('2d').fillStyle = '#888'; blank.getContext('2d').fillRect(0, 0, 4, 4);
@@ -1106,11 +1106,13 @@ function saveToday() {
 }
 const runText = n => n > 1 ? ` · ${n}일 연속` : '';
 const cm = e => e === Infinity ? '통과' : e < 1 ? `${Math.round(e * 100)} cm` : `${e.toFixed(1)} m`;
-const home = location.origin + location.pathname;
+const home = location.origin + location.pathname, native = () => navigator.share && matchMedia('(pointer: coarse)').matches;
+async function copy(b, t, url) { try { await navigator.clipboard.writeText(t); b.textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); } }
+function openShare() { $('shGo').hidden = !native(); $('shCopy').textContent = '주소 복사'; $('shCopy').className = native() ? '' : 'go'; $('share').hidden = false; ui(); }  // 보내기 창이 없는 PC와 메신저 안 화면은 복사가 큰 단추다
 async function sendLink(b, R = cardOf) {
   const url = `${home}#c=${R.id}.${R.from}.${R.len}.${+R.pro}.${R.seed}.${R.total}`, text = R.day ? `오늘의 노선 ${dayText(R.day)} ${R.total}점 ${R.log.map(([, e]) => e <= 1 ? '🟩' : e <= 3 ? '🟨' : '🟥').join('')}` : `${R.bus ? '버스' : '지하철'} 운전에서 ${R.total}점을 받았습니다. 같은 구간에 도전해 보세요`;
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: document.title, text, url }).catch(() => {});  // 보내기 창을 닫은 것은 오류가 아니다
-  try { await navigator.clipboard.writeText(R.day ? `${text}\n${url}` : url); b.textContent = '링크를 복사했습니다'; } catch { prompt('이 주소를 복사해 보내세요', url); }
+  if (native()) return navigator.share({ title: document.title, text, url }).catch(() => {});  // 보내기 창을 닫은 것은 오류가 아니다
+  return copy(b, R.day ? `${text}\n${url}` : url, url);
 }
 function snap() {  // 마지막 역에 서 있는 지금 화면. 카드 배경으로 쓴다
   const W = 1080, H = 1350, c = Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -1210,7 +1212,7 @@ function lobby() {
 }
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').hidden = true; }, 2500); }
 // 뒤로가기 한 번에 화면 한 겹씩만 물러난다. 방문 기록을 지금 화면 깊이만큼 쌓아 두고, 다 쓰면 그다음 뒤로가기에 닫힌다
-const LAYERS = ['cardView', 'setup', 'album'], top = () => LAYERS.find(id => !$(id).hidden);
+const LAYERS = ['cardView', 'setup', 'album', 'picker', 'share'], top = () => LAYERS.find(id => !$(id).hidden);
 let depth = history.state?.d ?? 0, skip = false, lock;
 function trail() {
   if (skip) return;
@@ -1327,12 +1329,38 @@ const clock = t => `${Math.floor(Math.abs(t) / 60)}:${String(Math.floor(Math.abs
 const LABEL = ['비상', 'B7', 'B6', 'B5', 'B4', 'B3', 'B2', 'B1', 'N', 'P1', 'P2', 'P3', 'P4'];
 $('notches').innerHTML = LABEL.map((l, k) => `<i class="${k === 0 ? 'eb' : k === 8 ? 'n' : k > 8 ? 'p' : ''}">${l}</i>`).join('');
 const cells = [...$('notches').children];
-$('lines').innerHTML = LINES.map((l, k) => `<button data-k="${k}" style="--line:${l.color}">${l.name}</button>`).join('');
+
+// ── 노선 고르기: 노선이 늘어도 자료만 더하면 목록과 찾기에 함께 나온다 ──
+const short = l => l.name.replace(/호선$|번 버스$|선$/, ''), paint = (e, l) => { e.textContent = short(l); e.className = `mark num${l.bus ? ' bus' : /\d/.test(l.name) ? '' : ' word'}`; e.style.setProperty('--line', l.color); };
+const ends = l => l.loop ? `${l.way} 한 바퀴` : `${l.st[0].name} → ${l.st.at(-1).name}`;
+const ORDER = LINES.map((_, k) => k).sort((a, b) => !!LINES[a].bus - !!LINES[b].bus || (LINES[a].bus ? LINES[a].id - LINES[b].id : a - b));
+let kind = '';
+function row(k, at) {  // at 이 있으면 찾은 역, 없으면 노선
+  const l = LINES[k], b = document.createElement('button'), add = (tag, t) => b.appendChild(Object.assign(document.createElement(tag), { textContent: t })), last = !l.loop && at === l.st.length - 1;
+  paint(add('i', ''), l); add('b', at == null ? l.name : l.st[at].name); add('small', at == null ? `${ends(l)} · ${l.st.length}곳` : last ? `${l.name} 종점까지` : `여기서 ${l.name} 출발`); if (k === want && at == null) add('i', '선택됨');
+  b.onclick = async () => { back(); await pick(k); if (at != null && want === k && GEO[l.id]) { $('from').value = last ? Math.max(0, at - 5) : at; best(); } };
+  return b;
+}
+function list() {
+  const flat = s => s.toLowerCase().replace(/\s/g, ''), q = flat($('find').value), stem = q.length > 1 ? q.replace(/역$/, '') : q, ks = ORDER.filter(k => !kind || !!LINES[k].bus === (kind === 'bus')), out = [];
+  const group = (t, rows) => { if (rows.length) out.push(Object.assign(document.createElement('h2'), { textContent: t }), ...rows); };
+  for (const b of $('kind').children) b.setAttribute('aria-pressed', b.dataset.t === kind);
+  if (q) {
+    group('노선', ks.filter(k => flat(LINES[k].name).includes(q)).map(k => row(k)));
+    group('역과 정류장', ks.flatMap(k => LINES[k].st.flatMap((s, i) => { const n = flat(s.name), w = LINES[k].bus ? q : stem; return n.includes(w) || flat(s.en ?? '').startsWith(w) ? [[n === w ? 0 : n.startsWith(w) ? 1 : 2, k, i]] : []; })).sort((a, b) => a[0] - b[0]).slice(0, 40).map(([, k, i]) => row(k, i)));
+    if (!out.length) out.push(Object.assign(document.createElement('p'), { textContent: '찾는 노선이나 역이 없습니다' }));
+  } else {
+    if (!kind) group('최근 운행', [...new Set([store.read('subway.last')?.id, ...album().map(c => c.id)])].map(id => LINES.findIndex(l => l.id === id)).filter(k => k >= 0).slice(0, 3).map(k => row(k)));
+    group('지하철', ks.filter(k => !LINES[k].bus).map(k => row(k))); group('버스', ks.filter(k => LINES[k].bus).map(k => row(k)));
+  }
+  $('lines').replaceChildren(...out); $('lines').scrollTop = 0;
+}
+function openPicker() { $('find').value = ''; kind = ''; list(); $('picker').hidden = false; ui(); if (matchMedia('(pointer: fine)').matches) $('find').focus(); }  // 폰에서는 자판이 목록을 가리지 않게 둔다
 const best = () => {
   const run = kept(), n = album().length; $('resume').hidden = !run; if (run) { const l = LINES.find(l => l.id === run.id); $('rWay').textContent = `${l.name} ${l.st[(run.from + run.k) % l.st.length].name}부터`; $('rAt').textContent = `${run.k}/${run.n} · ${run.S.total}점`; $('resume').style.setProperty('--line', l.color); }
   $('bAlbum').hidden = !n; $('bAlbum').textContent = `운행 카드 ${n}`;
   const t = daily(), r = record(), { st, name } = LINES[t.k]; if (dare?.day && dare.day !== t.day) dare = null;  // 켜 둔 채 날이 바뀌었다
-  $('tDay').textContent = dayText(t.day); $('tWay').textContent = `${name} ${st[t.from].name} → ${st[(t.from + 5) % st.length].name}`; $('today').style.setProperty('--line', LINES[t.k].color);
+  $('tDay').textContent = dayText(t.day); paint($('tMark'), LINES[t.k]); $('tWay').textContent = `${name} ${st[t.from].name} → ${st[(t.from + 5) % st.length].name}`;
   $('tRec').textContent = r.day === t.day ? `최고 ${r.best}점${runText(r.streak)}` : r.day === t.day - 1 ? `${r.streak}일 연속` : ''; $('today').setAttribute('aria-pressed', !!isToday());
   const b = store.get(course()); $('best').textContent = b ? `이 코스 최고 기록 ${b}점` : '이 코스는 아직 기록이 없습니다'; const d = dared(); $('dare').hidden = !d; if (d) $('dare').textContent = d.score >= 0 ? `친구 기록 ${d.score}점에 도전합니다. 임무도 똑같이 나옵니다` : '오늘은 모두가 이 구간을 같은 임무로 달립니다';
 };
@@ -1347,7 +1375,7 @@ function setMode(pro) {
 $('gauge').innerHTML = Array.from({ length: 21 }, (_, k) => `<path d="M0-${k % 2 ? 46 : 43}V-49" transform="rotate(${k * 12 - 120})"/>` + (k % 4 ? '' : `<text transform="rotate(${k * 12 - 120}) translate(0 -34) rotate(${120 - k * 12})">${k * 5}</text>`)).join('') + '<path id="gLim" d="M0-42L-5-52H5Z"/><path id="gV" d="M-1.6 0L0-42L1.6 0Z"/><circle r="4"/>';
 let want = 0;  // 지금 고른 노선
 async function pick(k) {
-  want = k; for (const b of $('lines').children) b.setAttribute('aria-pressed', +b.dataset.k === k);
+  want = k; paint($('lMark'), LINES[k]); $('lName').textContent = LINES[k].name; $('lWay').textContent = ends(LINES[k]);
   setMode(S.pro);
   const id = LINES[k].id, go = (t, off) => { $('start').textContent = t; $('start').disabled = $('from').disabled = $('len').disabled = off; };
   if (!GEO[id]) {
@@ -1496,7 +1524,9 @@ const release = (id, fn) => { $(id).addEventListener('pointerup', fn); $(id).add
 release('dL', () => door('left')); release('dR', () => line.bus ? bus.door() : door('right')); release('depart', depart); release('bPause', () => pause());
 $('start').onclick = $('again').onclick = $('pAgain').onclick = () => start(); $('resume').onclick = resume;
 $('home').onclick = $('pHome').onclick = $('cHome').onclick = lobby; $('pGo').onclick = () => pause(false);
-$('lines').onclick = e => { if (e.target.dataset.k) pick(+e.target.dataset.k); };
+$('bLine').onclick = openPicker; $('find').oninput = list; $('kind').onclick = e => { if (e.target.tagName === 'BUTTON') { kind = e.target.dataset.t; list(); } };
+$('find').onkeydown = e => { if (e.key !== 'Enter') return; e.stopPropagation(); if (!e.isComposing && $('find').value.trim()) $('lines').querySelector('button')?.click(); };  // 이 엔터로 운전이 시작되지 않게 막는다
+$('bShare').onclick = openShare; $('shCopy').onclick = e => copy(e.target, home, home); $('shGo').onclick = () => navigator.share({ title: document.title, text: document.querySelector('meta[name=description]').content, url: home }).catch(() => {});  // 보내기 창을 닫은 것은 오류가 아니다
 $('mode').onclick = e => { if (e.target.tagName === 'BUTTON') { setMode(!!e.target.dataset.pro); store.set('subway.pro', +S.pro); best(); } };
 $('today').onclick = () => { dare = daily(); S.pro = dare.pro; pick(dare.k); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.phase === 'menu') best(); });
@@ -1504,7 +1534,7 @@ $('from').onchange = $('len').onchange = best;
 $('bLink').onclick = $('bDare').onclick = e => sendLink(e.target); $('bCard').onclick = () => openCard(cardOf); $('bSave').onclick = sendCard; $('bAlbum').onclick = openAlbum;
 for (const b of document.querySelectorAll('.close')) b.onclick = back;
 addEventListener('hashchange', () => location.reload());  // 열린 채로 다른 도전 링크를 누른 경우
-const showSound = () => { $('sound').textContent = $('pSound').textContent = `소리 ${S.sound ? '켜짐' : '꺼짐'}`; };
+const showSound = () => { const t = $('pSound').textContent = `소리 ${S.sound ? '켜짐' : '꺼짐'}`; $('sound').ariaLabel = $('sound').title = t; $('sound').classList.toggle('mute', !S.sound); };
 $('sound').onclick = $('pSound').onclick = () => { say([]); S.sound = !S.sound; store.set('subway.mute', +!S.sound); if (S.phase !== 'menu') unlock(); wake(); showSound(); };
 S.sound = !store.get('subway.mute'); showSound();
 

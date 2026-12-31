@@ -9,7 +9,7 @@
 <meta property="og:description" content="실제 노선과 지도로 만든 서울 지하철과 시내버스 운전 게임">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://seoul-driver.hwarang-app.workers.dev/">
-<meta property="og:image" content="https://seoul-driver.hwarang-app.workers.dev/img/og.jpg">
+<meta property="og:image" content="https://seoul-driver.hwarang-app.workers.dev/img/og2.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0c0e11">
 <meta name="mobile-web-app-capable" content="yes">
@@ -73,7 +73,7 @@
   #steer button { width: 58px; height: 58px; font-size: 11px; font-weight: 700; } #steer button.on { border-color: var(--amber); color: #ffd98a; animation: blink .4s infinite alternate; } @keyframes blink { to { background: #5a430f; } }
   #steer button span { display: block; font-size: 18px; line-height: 1.1; }
   #wheel { width: 84px; height: 84px; flex: none; touch-action: none; } body.pro #wheel { width: 96px; height: 96px; cursor: grab; } #wheel path, #wheel circle { fill: none; stroke: #59626c; stroke-width: 9; } body.pro #wheel path, body.pro #wheel circle { stroke: #aeb6bf; } #wheel .hub { fill: #2b3036; stroke-width: 3; }
-  .box .credit { margin: 12px 0 0; font-size: 11px; text-align: center; }
+  #menu .credit { position: relative; z-index: 1; margin: 12px 0 0; font-size: 11px; text-align: center; }
   .credit a { color: inherit; }
   .spd { min-width: 96px; }
   .spd b { font-size: 54px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
@@ -100,16 +100,32 @@
   [hidden] { display: none !important; }
   .box { width: min(360px, 100%); background: var(--panel); border: 1px solid #333a42; border-radius: 18px; padding: 24px; max-height: 100%; overflow: auto; touch-action: pan-y; }
   .box h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin-top: 12px; }
-  .box > p { word-break: keep-all; font-size: 14px; color: var(--dim); margin-top: 6px; }
+  .box > p, #about, #how, #best { word-break: keep-all; font-size: 14px; color: var(--dim); margin-top: 6px; }
   .box label { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 6px; }
   .lines { display: flex; gap: 8px; margin-top: 18px; }
-  #lines { display: grid; grid-template-columns: repeat(3, 1fr); }
   .lines button { flex: 1; padding: 11px 2px; white-space: nowrap; font-size: clamp(12px, 3.9vw, 15px); font-weight: 800; }
-  #today { --btn: color-mix(in srgb, var(--line) 70%, #000); display: block; width: 100%; margin-top: 16px; padding: 11px 14px; text-align: left; border-left: 6px solid var(--line); word-break: keep-all; }
-  #today span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; font-weight: 700; color: #b6bec7; } #tRec { color: var(--amber); } #today b { display: block; margin-top: 3px; font-size: 15px; font-weight: 800; }
-  #today[aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; } #today[aria-pressed=true] span, #today[aria-pressed=true] #tRec { color: #fff; } #today + .lines { margin-top: 10px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .box .head h1 { margin-top: 0; }
+  .ic { flex: none; width: 44px; height: 44px; margin: -6px -8px -6px 0; border: 0; background: none; display: grid; place-items: center; } .ic svg { width: 24px; height: 24px; }
+  .ic svg, .tools svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } #sound .off, #sound.mute .on { display: none; } #sound.mute .off { display: inline; } #sound.mute { color: var(--dim); }
+  /* 노선 표식: 지하철은 둥글게, 버스는 번호판처럼 */
+  .mark { --btn: color-mix(in srgb, var(--line) 70%, #000); flex: none; display: grid; place-items: center; justify-self: center; min-width: 34px; height: 34px; padding: 0 9px; border-radius: 99px; background: var(--btn); color: #fff; font-style: normal; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; } .mark.bus { height: 30px; min-width: 48px; padding: 0 6px; border-radius: 7px; font-size: 16px; } .mark.word { font-size: 12px; padding: 0 5px; }
+  #today, #bLine, #lines button { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 1px 10px; width: 100%; text-align: left; word-break: keep-all; } #today .mark, #bLine .mark, #lines .mark { grid-row: 1 / 3; }
+  #today { margin-top: 14px; padding: 10px 14px 10px 10px; } #today span { grid-column: 2 / 4; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; font-weight: 700; color: #b6bec7; } #today span i { font-style: normal; } #tRec { color: var(--amber); } #today b { grid-column: 2 / 4; font-size: 15px; font-weight: 800; }
+  #today[aria-pressed=true] { border-color: #f2f4f6; box-shadow: inset 0 0 0 1px #f2f4f6; }
+  #course { margin-top: 10px; border: 1px solid #4a525c; border-radius: 14px; background: #1b1f24; } #bLine { padding: 12px 14px 12px 10px; background: none; border: 0; border-bottom: 1px solid #333a42; border-radius: 14px 14px 0 0; }
+  #bLine b { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; } #bLine small, #lines small { grid-column: 2; font-size: 12px; color: #aeb6bf; } #bLine u { grid-column: 3; grid-row: 1 / 3; text-decoration: none; font-size: 13px; font-weight: 700; padding: 7px 11px; border-radius: 99px; background: #39414b; white-space: nowrap; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px 10px; } .two > * { min-width: 0; } .two label { margin: 8px 0 5px; } .two select { padding: 10px 26px 10px 10px; text-overflow: ellipsis; }
+  @media (max-width: 360px) { .sheet { padding: 12px; } #menu .box { padding: 20px 18px; } #bLine u span { display: none; } #bLine b { font-size: 17px; } }
+  #picker { align-items: start; } #picker .box { width: min(440px, 100%); height: min(720px, 100%); padding: 20px 20px 0; display: flex; flex-direction: column; overflow: hidden; }
+  #find { flex: none; width: 100%; margin-top: 14px; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--ink); background: #0b0d10; border: 1px solid #4a525c; border-radius: 12px; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; } #find::placeholder { color: var(--dim); }
+  #kind { flex: none; margin-top: 10px; gap: 6px; } #kind button { padding: 9px 2px; font-size: 14px; border-radius: 99px; } #kind [aria-pressed=true] { background: #f2f4f6; border-color: #f2f4f6; color: #111; }
+  #lines { flex: 1; min-height: 0; margin: 10px -20px 0; padding: 0 20px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; } #lines h2 { font-size: 13px; font-weight: 700; color: var(--dim); margin: 14px 0 2px; } #lines h2:first-child { margin-top: 4px; }
+  #lines button { min-height: 58px; padding: 9px 10px 9px 2px; background: none; border: 0; border-bottom: 1px solid #2a3038; border-radius: 0; } #lines button:active, #lines button:hover { background: #20252b; } #lines button > b { font-size: 16px; font-weight: 800; } #lines button > i:last-child { grid-row: 1 / 3; grid-column: 3; font-size: 12px; font-weight: 700; color: var(--amber); }
+  #lines > p { padding: 40px 0; text-align: center; font-size: 14px; color: var(--dim); }
+  #shCopy { width: 100%; margin-top: 8px; padding: 13px; font-size: 15px; font-weight: 700; } #share .go { margin-top: 18px; background: #f2f4f6; border-color: #f2f4f6; color: #111; }
+  .qr { display: flex; align-items: center; gap: 16px; margin-top: 18px; } .qr img { flex: none; border-radius: 10px; } .qr p { font-size: 14px; line-height: 1.5; color: #c3cad1; word-break: keep-all; }
   #resume { display: flex; align-items: center; gap: 0 8px; flex-wrap: wrap; width: 100%; margin-top: 14px; padding: 11px 14px; text-align: left; font-size: 14px; font-weight: 800; word-break: keep-all; background: #2b2412; border-color: #6b5316; color: #ffd98a; } #resume small { font-size: 12px; margin-left: auto; }
-  .tools { display: flex; gap: 6px; margin-top: 12px; } .tools button { flex: 1; padding: 9px 4px; border-radius: 99px; font-size: 13px; font-weight: 700; white-space: nowrap; } #bInstall { background: #f2f4f6; border-color: #f2f4f6; color: #111; }
+  .tools { display: flex; gap: 6px; margin-top: 12px; } .tools button { flex: 1; padding: 9px 4px; border-radius: 99px; font-size: 13px; font-weight: 700; white-space: nowrap; } #bShare { flex: 1.5; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #f2f4f6; border-color: #f2f4f6; color: #111; } .tools svg { width: 16px; height: 16px; flex: none; stroke-width: 2.4; }
   #albumList { display: grid; gap: 8px; margin-top: 14px; } #albumList button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 2px 10px; padding: 10px 14px; text-align: left; border-left: 6px solid var(--line); }
   #albumList b { grid-row: 1 / 3; font-size: 26px; font-weight: 900; color: var(--amber); text-align: center; } #albumList span { font-size: 14px; font-weight: 700; word-break: keep-all; } #albumList small { grid-column: 2; font-size: 12px; color: var(--dim); } #albumList i { grid-column: 3; grid-row: 1 / 3; font-size: 15px; font-weight: 800; }
   #steps { margin: 14px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.6; word-break: keep-all; } #steps li + li { margin-top: 6px; }
@@ -129,12 +145,13 @@
   @keyframes pop { from { transform: scale(0.3); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { #cGood, .grade { animation: none; } }
   @media (pointer: coarse) { .keys { display: none; } }
-  select { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #20252b; border: 1px solid #3a4048; border-radius: 10px; padding: 11px 12px; }
+  select { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #20252b; border: 1px solid #3a4048; border-radius: 10px; padding: 11px 12px;
+    -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23aeb6bf' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; background-size: 12px; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; margin-top: 18px; font-size: 14px; }
   dt { color: var(--dim); } dd { text-align: right; font-weight: 700; }
   kbd { font: inherit; font-size: 12px; background: #2a3038; border-radius: 5px; padding: 2px 7px; color: var(--ink); }
   .go { width: 100%; margin-top: 22px; padding: 14px; font-size: 16px; font-weight: 800; background: var(--btn); border-color: var(--btn); color: #fff; }
-  #start { position: sticky; bottom: 0; box-shadow: 0 8px 0 10px var(--panel); }  /* 메뉴가 길어도 늘 보이게 */
+  #start { position: sticky; bottom: 0; margin-bottom: 14px; box-shadow: 0 14px 0 14px var(--panel); }  /* 메뉴가 길어도 늘 보이게 */
   .go:disabled { filter: grayscale(1) brightness(0.7); }
   .go:active { background: var(--btn); filter: brightness(0.85); }
   .pts { font-size: 48px; font-weight: 800; letter-spacing: -0.03em; margin-top: 10px; }
@@ -143,12 +160,10 @@
 
   @media (max-height: 520px) and (min-width: 600px) {  /* 눕힌 폰: 두 칸으로 놓아 시작 버튼까지 한눈에 */
     .box { padding: 14px 22px; scrollbar-width: none; }
-    #menu { padding: 8px 20px; } #menu .box { width: 520px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
-    #menu .box > * { grid-column: 1 / -1; } #menu h1 { font-size: 22px; margin-top: 0; align-self: center; } #about { display: none; }
-    #menu .box > label { position: absolute; clip-path: inset(50%); } #menu .box > select { grid-column: 1; grid-row: 5; margin-top: 8px; padding: 8px 12px; }
-    #menu .box > .tools { grid-column: 1; grid-row: 4; margin-top: 8px; } .tools button { padding: 7px 2px; font-size: 12px; } #menu .box > #resume { grid-column: 2; grid-row: 4; margin-top: 8px; padding: 3px 12px; font-size: 12px; gap: 0; }
-    #menu .box > #len { grid-column: 2; } #menu .keys { display: none; }
-    #menu .box > h1 { display: none; } #menu .box > #today { grid-column: 1; grid-row: 1; margin: 0; padding: 4px 10px; } #today span { flex-wrap: nowrap; font-size: 11px; } #today b { margin-top: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #menu .box > #mode { grid-column: 2; grid-row: 1; margin-top: 0; } #menu .box > #lines { grid-row: 2; margin-top: 10px; grid-template-columns: repeat(4, 1fr); } #menu .lines { gap: 5px; } #menu .lines button { font-size: 13px; padding: 9px 2px; } #how { display: none; }
+    #menu { padding: 8px 20px; } #menu .box { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; } #menu .credit { grid-column: 1 / -1; } #about, #how, #menu .keys { display: none; }
+    #menu h1 { font-size: 22px; } #menu .tools, #resume, #today { margin-top: 9px; } #menu #resume { padding: 6px 14px; font-size: 13px; } #today { padding: 6px 12px 6px 8px; } #course { margin-top: 0; } #bLine { padding: 7px 10px 7px 8px; } #bLine b { font-size: 16px; } .two { padding: 7px 8px 8px; } .two label { position: absolute; clip-path: inset(50%); } .two select { padding: 8px 26px 8px 10px; } #mode { margin-top: 8px; } #mode button { padding: 9px 2px; font-size: 14px; } #menu #best { margin-top: 6px; } #start { position: static; margin: 8px 0 0; padding: 12px; box-shadow: none; } #menu .credit { margin-top: 6px; }
+    #picker { padding: 8px 20px; } #picker .box { width: min(720px, 100%); padding: 12px 20px 0; display: grid; grid-template-columns: 1fr 1fr auto; grid-template-rows: auto 1fr; gap: 0 12px; align-items: center; } #picker .head { display: contents; } #picker h1 { display: none; } #picker .ic { grid-column: 3; grid-row: 1; margin: 0; } #find { grid-column: 1; grid-row: 1; margin: 0; padding: 9px 12px; } #kind { grid-column: 2; grid-row: 1; margin: 0; } #lines { grid-column: 1 / -1; align-self: stretch; margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-content: start; } #lines h2, #lines > p { grid-column: 1 / -1; }
+    #share .box { width: 560px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; } #share .box > * { grid-column: 1; } #share .qr { grid-column: 2; grid-row: 1 / 6; margin: 0; flex-direction: column; justify-content: center; text-align: center; } #share h1 { margin-top: 0; } #share .go { margin-top: 12px; }
     #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 8px; } #dare { margin-top: 6px; padding: 3px 12px; } #dare:not([hidden]) + #best { display: none; }
     #card .box { width: 600px; display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 24px; } #card .box > * { grid-column: 1; justify-self: start; } #card .box > dl { grid-column: 2; grid-row: 1 / 4; margin-top: 0; justify-self: stretch; } #card #cNext, #card .go, #card .sub { grid-column: 1 / -1; justify-self: stretch; margin-top: 12px; }
     #end .box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } #end .box > * { grid-column: 1; } #end .badge { justify-self: start; } #end .box > dl { grid-column: 2; grid-row: 1 / 6; margin-top: 0; align-self: center; }
@@ -192,18 +207,20 @@
 
 <div id="menu" class="sheet">
   <div class="box">
-    <h1>지하철·버스 운전</h1>
+   <div>
+    <div class="head"><h1>지하철·버스 운전</h1><button id="sound" class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>
     <p id="about">실제 역간거리와 운행 시간으로 달립니다.</p>
-    <div class="tools"><button id="bInstall" hidden>앱 설치</button><button id="bAlbum" hidden>운행 카드</button><button id="sound">소리 켜짐</button></div>
+    <div class="tools"><button id="bShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9.5h14V11h-1"/></svg>친구에게 공유</button><button id="bInstall" hidden>앱 설치</button><button id="bAlbum" hidden>운행 카드</button></div>
     <button id="resume" hidden><span>이어서 운행</span><small id="rAt" class="num"></small><b id="rWay" style="flex-basis:100%"></b></button>
-    <button id="today"><span><i>오늘의 노선 <i id="tDay" class="num"></i></i><i id="tRec" class="num"></i></span><b id="tWay"></b></button>
-    <div id="lines" class="lines"></div>
+    <button id="today"><i id="tMark" class="mark num"></i><span><i>오늘의 노선 <i id="tDay" class="num"></i></i><i id="tRec" class="num"></i></span><b id="tWay"></b></button>
+   </div>
+   <div>
+    <div id="course">
+      <button id="bLine"><i id="lMark" class="mark num"></i><b id="lName"></b><small id="lWay"></small><u><span>노선 </span>바꾸기</u></button>
+      <div class="two"><div><label for="from" data-bus="출발 정류장">출발역</label><select id="from"></select></div><div><label for="len">운행 구간</label><select id="len"></select></div></div>
+    </div>
     <div id="mode" class="lines"><button data-pro="">쉬운 운전</button><button data-pro="1" data-bus="기사 모드">기관사 모드</button></div>
     <p id="how"></p>
-    <label for="from" data-bus="출발 정류장">출발역</label>
-    <select id="from"></select>
-    <label for="len">운행 구간</label>
-    <select id="len"></select>
     <p id="dare" hidden></p>
     <p id="best"></p>
     <dl class="keys road">
@@ -221,6 +238,7 @@
       <dt class="pro">출입문 열기</dt><dd class="pro"><kbd>←</kbd> <kbd>→</kbd></dd>
     </dl>
     <button id="start" class="go" disabled>불러오는 중</button>
+   </div>
     <p class="credit">지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
   </div>
 </div>
@@ -275,6 +293,26 @@
     <button id="pGo" class="go">계속 운행</button>
     <div class="pair"><button id="pHome">로비로 나가기</button><button id="pAgain">처음부터 다시</button></div>
     <button id="pSound" class="sub">소리 켜짐</button>
+  </div>
+</div>
+
+<div id="picker" class="sheet" hidden>
+  <div class="box">
+    <div class="head"><h1>노선 고르기</h1><button class="close ic" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <input id="find" type="search" placeholder="노선 번호나 역 이름" aria-label="노선 번호나 역 이름으로 찾기" autocomplete="off" enterkeyhint="search">
+    <div id="kind" class="lines"><button data-t="">전체</button><button data-t="rail">지하철</button><button data-t="bus">버스</button></div>
+    <div id="lines"></div>
+  </div>
+</div>
+
+<div id="share" class="sheet" hidden>
+  <div class="box">
+    <h1>친구에게 공유</h1>
+    <p>링크를 누르면 설치 없이 바로 열립니다.</p>
+    <button id="shGo" class="go">링크 보내기</button>
+    <button id="shCopy">주소 복사</button>
+    <div class="qr"><img src="./img/qr.svg" width="148" height="148" alt="이 게임 주소가 담긴 QR 코드"><p>바로 옆에 있으면 폰 카메라로 비추세요.</p></div>
+    <button class="close sub">닫기</button>
   </div>
 </div>
 
