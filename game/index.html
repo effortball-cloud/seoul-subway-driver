@@ -129,7 +129,7 @@
   #albumList { display: grid; gap: 8px; margin-top: 14px; } #albumList button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 2px 10px; padding: 10px 14px; text-align: left; border-left: 6px solid var(--line); }
   #albumList b { grid-row: 1 / 3; font-size: 26px; font-weight: 900; color: var(--amber); text-align: center; } #albumList span { font-size: 14px; font-weight: 700; word-break: keep-all; } #albumList small { grid-column: 2; font-size: 12px; color: var(--dim); } #albumList i { grid-column: 3; grid-row: 1 / 3; font-size: 15px; font-weight: 800; }
   #steps { margin: 14px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.6; word-break: keep-all; } #steps li + li { margin-top: 6px; }
-  #mode { margin-top: 8px; } #how { word-break: keep-all; }
+  #mode, #sky { margin-top: 8px; } #sky { gap: 6px; } #how { word-break: keep-all; }
   .lines [aria-pressed=true] { background: var(--btn); border-color: var(--btn); color: #fff; }
   #best { font-size: 13px; margin-top: 10px; }
   #dare { padding: 10px 12px; border-radius: 10px; background: #2b2412; border: 1px solid #6b5316; color: #ffd98a; font-weight: 700; margin-top: 14px; word-break: keep-all; }
@@ -161,7 +161,7 @@
   @media (max-height: 520px) and (min-width: 600px) {  /* 눕힌 폰: 두 칸으로 놓아 시작 버튼까지 한눈에 */
     .box { padding: 14px 22px; scrollbar-width: none; }
     #menu { padding: 8px 20px; } #menu .box { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; } #menu .credit { grid-column: 1 / -1; } #about, #how, #menu .keys { display: none; }
-    #menu h1 { font-size: 22px; } #menu .tools, #resume, #today { margin-top: 9px; } #menu #resume { padding: 6px 14px; font-size: 13px; } #today { padding: 6px 12px 6px 8px; } #course { margin-top: 0; } #bLine { padding: 7px 10px 7px 8px; } #bLine b { font-size: 16px; } .two { padding: 7px 8px 8px; } .two label { position: absolute; clip-path: inset(50%); } .two select { padding: 8px 26px 8px 10px; } #mode { margin-top: 8px; } #mode button { padding: 9px 2px; font-size: 14px; } #menu #best { margin-top: 6px; } #start { position: static; margin: 8px 0 0; padding: 12px; box-shadow: none; } #menu .credit { margin-top: 6px; }
+    #menu h1 { font-size: 22px; } #menu .tools, #resume, #today { margin-top: 9px; } #menu #resume { padding: 6px 14px; font-size: 13px; } #today { padding: 6px 12px 6px 8px; } #course { margin-top: 0; } #bLine { padding: 7px 10px 7px 8px; } #bLine b { font-size: 16px; } .two { padding: 7px 8px 8px; } .two label { position: absolute; clip-path: inset(50%); } .two select { padding: 8px 26px 8px 10px; } #mode, #sky { margin-top: 8px; } #mode button, #sky button { padding: 9px 2px; font-size: 14px; } #menu #best { margin-top: 6px; } #start { bottom: 8px; margin: 8px 0 0; padding: 12px; box-shadow: 0 8px 0 6px var(--panel); } #menu .credit { margin-top: 6px; }
     #picker { padding: 8px 20px; } #picker .box { width: min(720px, 100%); padding: 12px 20px 0; display: grid; grid-template-columns: 1fr 1fr auto; grid-template-rows: auto 1fr; gap: 0 12px; align-items: center; } #picker .head { display: contents; } #picker h1 { display: none; } #picker .ic { grid-column: 3; grid-row: 1; margin: 0; } #find { grid-column: 1; grid-row: 1; margin: 0; padding: 9px 12px; } #kind { grid-column: 2; grid-row: 1; margin: 0; } #lines { grid-column: 1 / -1; align-self: stretch; margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-content: start; } #lines h2, #lines > p { grid-column: 1 / -1; }
     #share .box { width: 560px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; } #share .box > * { grid-column: 1; } #share .qr { grid-column: 2; grid-row: 1 / 6; margin: 0; flex-direction: column; justify-content: center; text-align: center; } #share h1 { margin-top: 0; } #share .go { margin-top: 12px; }
     #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 8px; } #dare { margin-top: 6px; padding: 3px 12px; } #dare:not([hidden]) + #best { display: none; }
@@ -220,6 +220,7 @@
       <div class="two"><div><label for="from" data-bus="출발 정류장">출발역</label><select id="from"></select></div><div><label for="len">운행 구간</label><select id="len"></select></div></div>
     </div>
     <div id="mode" class="lines"><button data-pro="">쉬운 운전</button><button data-pro="1" data-bus="기사 모드">기관사 모드</button></div>
+    <div id="sky" class="lines" role="group" aria-label="바깥의 시간"><button data-sky="now">지금 시각</button><button data-sky="day">낮</button><button data-sky="dusk">노을</button><button data-sky="night">밤</button></div>
     <p id="how"></p>
     <p id="dare" hidden></p>
     <p id="best"></p>

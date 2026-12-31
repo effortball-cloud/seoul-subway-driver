@@ -45,7 +45,7 @@ export default function makeBus(g) {
     asphalt: { map: photo('asphalt', 1.2, 2), color: 0x84868a, sun: 'tar damp' }, yard: { map: photo('ground', 0.7, 1), color: 0xc9c5bc, sun: 'soil damp' }, white: { color: 0xe9eaea }, yellow: { color: 0xe8b62c }, blue: { color: 0x3f7be0 },
     dash: { alphaTest: 0.5, color: 0xe9eaea, map: tex(8, 64, (c, w, h) => { c.clearRect(0, 0, w, h); box(c, '#fff', 0, 0, w, h * 0.45); }) },
     zebra: { alphaTest: 0.5, color: 0xe9eaea, map: tex(64, 8, (c, w, h) => { c.clearRect(0, 0, w, h); box(c, '#fff', 0, 0, w / 2, h); }) },
-    guide: { alphaTest: 0.5, color: 0x58d68d, map: tex(64, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 15; c.beginPath(); c.moveTo(4, h * 0.62); c.lineTo(w / 2, h * 0.36); c.lineTo(w - 4, h * 0.62); c.stroke(); }) },
+    guide: { alphaTest: 0.5, color: 0x58d68d, sun: 'glow', map: tex(64, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 15; c.beginPath(); c.moveTo(4, h * 0.62); c.lineTo(w / 2, h * 0.36); c.lineTo(w - 4, h * 0.62); c.stroke(); }) },
   }).map(([k, o]) => [k, flatlay(o)]));
   C.worn = flatlay({ blending: THREE.CustomBlending, map: tex(128, 1024, (c, w, h) => {  // 차로 하나 3.2 × 20 m: 바퀴 자리는 닳아 밝고 가운데는 기름때. 실금과 얼룩
     c.clearRect(0, 0, w, h); const r = rng(11); shade(c, 0.36 * w, 0, 0.28 * w, h, false, [0, 'rgba(8,8,10,0)'], [0.5, 'rgba(8,8,10,0.34)'], [1, 'rgba(8,8,10,0)']); for (const u of [0.1, 0.66]) shade(c, u * w, 0, 0.26 * w, h, false, [0, 'rgba(190,188,184,0)'], [0.5, 'rgba(190,188,184,0.13)'], [1, 'rgba(190,188,184,0)']);
@@ -85,7 +85,7 @@ export default function makeBus(g) {
     // 찻길 바닥. 차로 수가 같은 토막마다 차선을 긋는다
     flat(PAINT - 0.5, a, b, C.asphalt, [[s => [lf(s) - 0.5, 0], s => [rt(s), 0], 0, s => (rt(s) - lf(s)) / 3]]);
     const cut = [a]; for (let s = Math.ceil(a / 10) * 10; s < b; s += 10) if (nl(s) !== nl(s - 10) || opp(s) !== opp(s - 10) || central(s) !== central(s - 10)) cut.push(s); cut.push(b);
-    const pole = [], arm = [];
+    const pole = [], arm = [], bulb = [];  // bulb: 켜진 등 [거리, 옆, 높이, 바닥 빛 지름, 색]
     for (let k = 1; k < cut.length; k++) {
       const u = cut[k - 1], v = cut[k], m = (u + v) / 2, n = nl(m), o = opp(m), mid = central(m), wide = s => md(s) > 1.6;
       if (o) flat(PAINT - 0.5, u, v, C.asphalt, [[outer, lf].map(f => s => [f(s), 0]).concat([0, o])]);
@@ -113,7 +113,7 @@ export default function makeBus(g) {
         ribbon(u, v, P.curb, [[s => [f(s), 0], s => [f(s), 0.16]], [s => [f(s), 0.16], s => [f(s) + d * 0.18, 0.16]], [s => [f(s) + d * WALK, 0.15], s => [f(s) + d * (WALK + 0.1), -0.3]]]);
         flat(-7.5, u, v, C.yard, [[s => [f(s) + d * WALK, 0], s => [f(s) + d * (WALK + 14), 0], 0, 2.8]]);  // 건물 앞 포장
         const free = s => isles.every(q => Math.abs(s - q) > 0) && !g.geo.at.some((q, i) => !g.geo.mid[i] && d > 0 && s > q - base - 16 && s < q - base + 5);
-        for (let s = Math.ceil(u / 12) * 12; s < v; s += 12) { if (s % 36 === 0) { pole.push([s, f(s) + d * 0.6, 4.2, 0.14, 8.4, 0.14]); arm.push([s, f(s) - d * 0.5, 8.35, 2.4, 0.1, 0.16]); } else if (free(s)) kinds[[1, 0, 2, 1][Math.floor((s + base) / 900) & 3]].push([s, f(s) + d * 1.1, 0.1, 5.4, 6.2 + (s * 7 % 5) * 0.4, 0, 1]); }
+        for (let s = Math.ceil(u / 12) * 12; s < v; s += 12) { if (s % 36 === 0) { pole.push([s, f(s) + d * 0.6, 4.2, 0.14, 8.4, 0.14]); arm.push([s, f(s) - d * 0.5, 8.35, 2.4, 0.1, 0.16]); bulb.push([s, f(s) - d * 1.6, 8.25, 24, 0xffc98a]); } else if (free(s)) kinds[[1, 0, 2, 1][Math.floor((s + base) / 900) & 3]].push([s, f(s) + d * 1.1, 0.1, 5.4, 6.2 + (s * 7 % 5) * 0.4, 0, 1]); }
       }
       for (const [u, v] of holes) flat(PAINT - 0.5, Math.max(a, u), Math.min(b, v), C.asphalt, [[s => [f(s) - d * 0.3, 0], s => [f(s) + d * (WALK + 1), 0], 0, 1.6]]);  // 옆길로 트인 자리
       for (const [u, v] of bridges) {
@@ -125,6 +125,8 @@ export default function makeBus(g) {
     };
     side(rt, 1, right); side(outer, -1, left);
     for (const [u, v] of bridges) { const x = Math.max(a, u), y = Math.min(b, v), pier = []; ribbon(x, y, P.deck, [[s => [outer(s) - 1.7, -0.02], s => [rt(s) + 1.7, -0.02]]]); g.world.children.at(-1).renderOrder = PAINT - 1; ribbon(x, y, M.slab, [[s => [outer(s) - 1.7, -2.2], s => [rt(s) + 1.7, -2.2]]]); for (let s = Math.ceil(x / 40) * 40; s < y; s += 40) pier.push([s, (outer(s) + rt(s)) / 2, -8, Math.abs(rt(s) - outer(s)) * 0.7, 12, 2.6]); boxes(M.conc, pier); }
+    for (const q of g.geo.at) { const s = q - base; if (s > a + 20 && s < b - 20) bulb.push([s - 5, rt(s) + 1.8, 2.5, 9, 0xe8f2ff]); }
+    g.world.add(g.halos(bulb.map(([s, l, y, d, c]) => { const p = pt(s, l); return [p.x, y, p.z, d > 10 ? 2.6 : 0.8, c]; }))); cards(M.pool, bulb.map(([s, l, , d]) => [s, l, 0.22, d, d, 0, 1]), null);
     boxes(P.lamp, [...pole, ...arm]); kinds.forEach((tree, k) => { if (tree.length) { cards(M.trees[k], tree, 0); cards(M.trees[k], tree, Math.PI / 2); } });  // 가로수는 900 m 마다 종류가 바뀐다. 어림
     for (const q of isles) if (q > z0 - 10 && q < z1 + 60) {  // 가운데 섬 승강장
       const u = q - 42, v = q + 8, e = s => 2.1 + Math.max(0.3, isle(s) - 0.7);
@@ -199,6 +201,7 @@ export default function makeBus(g) {
   })];
   const autos = new THREE.Group(), O = new THREE.Object3D(); autos.visible = false; g.scene.add(autos);
   const fleet = KIND.map(q => { const m = new THREE.InstancedMesh(q, M.auto, NUM + 4); m.frustumCulled = false; for (let k = 0; k < NUM + 4; k++) m.setColorAt(k, new THREE.Color()); autos.add(m); return m; }), TINT = HUE.map(c => new THREE.Color(c)), BUSES = [0x2f62b5, 0x4c9a3c].map(c => new THREE.Color(c)), PORTER = [0x3b62a6, 0xf0f0ee, 0xf0f0ee].map(c => new THREE.Color(c));
+  const spots = g.halos([], (NUM + 4) * 2), beam = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.5, 17).rotateX(-Math.PI / 2).translate(0, 0.21, -10.2), M.ahead, NUM + 4); spots.frustumCulled = beam.frustumCulled = false; autos.add(spots, beam);  // 다른 차의 등이 번진 빛과 앞길에 비친 빛
   const typeOf = c => c.d < 0 && c.k % 6 === 1 ? 3 : c.k % 5 === 2 ? 2 : c.k * 5 % HUE.length === 8 ? 1 : 0, long = c => typeOf(c) === 3 ? 3.3 : 0;  // 시내버스는 맞은편에만 다닌다
   let dice = Math.random;
   const lanesOf = c => c.d > 0 ? nl(c.s) : opp(c.s);
@@ -238,10 +241,15 @@ export default function makeBus(g) {
     }
   }
   function drawCars() {
-    const many = [0, 0, 0, 0], put = (x, z, h, t, n) => { const m = fleet[t], k = many[t]++; O.position.set(x, 0, z); O.rotation.y = -h; O.updateMatrix(); m.setMatrixAt(k, O.matrix); m.setColorAt(k, t === 3 ? BUSES[n % 2] : t === 2 ? PORTER[n % 3] : TINT[n * 5 % HUE.length]); };
+    const many = [0, 0, 0, 0], dots = [], dark = g.tod.night > 0.02; beam.count = 0;
+    const put = (x, z, h, t, n) => {
+      const m = fleet[t], k = many[t]++; O.position.set(x, 0, z); O.rotation.y = -h; O.updateMatrix(); m.setMatrixAt(k, O.matrix);
+      if (dark) { const sx = Math.sin(h), sz = -Math.cos(h), front = (B.x - x) * sx + (B.z - z) * sz > 0, [d, w, y] = [[front ? 2.3 : 2.35, 0.63, front ? 0.66 : 0.8], [front ? 2.3 : 2.35, 0.63, front ? 0.66 : 0.8], [2.46, 0.7, 0.74], [5.52, 0.95, 0.85]][t], e = front ? d : -d; for (const q of [-w, w]) dots.push([x + sx * e - sz * q, y, z + sz * e + sx * q, front ? 1.5 : 0.8, front ? 0xfff2d8 : 0xff2a18]); beam.setMatrixAt(beam.count++, O.matrix); }  // 이쪽을 보는 등만 m.setColorAt(k, t === 3 ? BUSES[n % 2] : t === 2 ? PORTER[n % 3] : TINT[n * 5 % HUE.length]);
+    };
     for (const c of B.cars) if (c.on) { const t = typeOf(c); if (c.free) put(c.free.x, c.free.z, c.free.h, t, c.k); else { const p = pt(c.s, c.lat); put(p.x, p.z, p.h + (c.d > 0 ? 0 : Math.PI), t, c.k); } }
     const q = sigs.find(q => q.kind === 0 && q.b - q.a > 9 && q.s > S.s - 5 && light(q)[0] === 0);  // 우리가 빨간불이면 가로지르는 차가 지나간다
     if (q) { const [, stop] = CYCLE[0], t = stop - light(q)[1]; for (let n = 0; n < 4; n++) { const l = (t - 2 - n * 1.7) * 11 - 55; if (l > -55 && l < 60 && t < stop - 1) { const p = pt((q.a + q.b) / 2 + 2, l); put(p.x, p.z, p.h + Math.PI / 2, n === 2 ? 2 : 0, n); } } }
+    spots.userData.set(dots); beam.instanceMatrix.needsUpdate = true;
     fleet.forEach((m, t) => { m.count = many[t]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
   }
 
@@ -261,6 +269,7 @@ export default function makeBus(g) {
   part(cGray, 0, 1.6, 9.6, 2.5, 2.7, 0.06);
   const cGlass = bright({ map: tex(64, 128, (c, w, h) => { shade(c, 0, 0, w, h, true, [0, '#9fb6c8'], [0.45, '#c8d3da'], [0.5, '#7d8588'], [1, '#4d5154']); box(c, '#5d6a55', w * 0.84, h * 0.1, w * 0.16, h * 0.9); }) });  // 바깥 거울. 비친 모습은 그림이다
   for (const x of [-1.86, 1.7]) { part(cBlack, x, 2.12, -0.34, 0.22, 0.4, 0.1); part(cGlass, x, 2.12, -0.285, 0.18, 0.35, 0.01); part(cBlack, x * 0.86, 2.36, -0.2, 0.5, 0.03, 0.03); }
+  const inner = [cBlack, cGray, cEdge, cTop, cSeat, cPole, cGlass].map(m => [m, m.color.clone(), m === cGlass ? 0.7 : 0.6]);  // 밤에는 운전석도 어둡다
   const wheel = new THREE.Group(); wheel.position.set(-0.7, 1.42, 0.66); wheel.rotation.set(-0.95, 0, 0, 'YXZ');
   { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.017, 8, 36), cBlack), spin = new THREE.Group(); spin.add(ring); for (const a of [0, 2.1, 4.2]) { const o = new THREE.Mesh(g.BOX, cEdge); o.scale.set(0.035, 0.23, 0.012); o.position.set(Math.sin(a) * 0.115, -Math.cos(a) * 0.115, 0); o.rotation.z = a; spin.add(o); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 16), cGray); hub.rotation.x = Math.PI / 2; spin.add(hub); wheel.add(spin); wheel.userData.spin = spin; cab.add(wheel); }
 
@@ -421,6 +430,7 @@ export default function makeBus(g) {
   function draw(camera) {
     autos.visible = cab.visible = true; const [x, z] = body(NOSE, 0); cab.position.set(x, 0, z); cab.rotation.y = -B.th; wheel.userData.spin.rotation.z = -B.steer / LOCK * 7.3;
     const [cx, cz] = body(NOSE - 1.25, -0.7); camera.position.set(cx, 2.2, cz); camera.rotation.set(-0.09, -B.th, 0, 'YXZ');
+    for (const [m, c, k] of inner) { m.color.copy(c).multiplyScalar(1 - k * g.tod.night); if (m === cGlass) m.color.multiply(g.tod.tint); }
     drawCars(); street.draw(B.x, B.z); heads.forEach((ms, k) => { const q = sigs[k], v = light(q)[0]; for (const m of ms) m.material = HEAD[v === 2 && q.kind === 1 ? 3 : v]; });
   }
   function drive(sn, t, duck) {  // 전기버스 소리: 노면 소리와 모터음. 옆으로 지나는 차
