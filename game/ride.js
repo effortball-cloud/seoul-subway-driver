@@ -23,7 +23,10 @@ export default function makeRide(g) {
     const near = (d, v = 0) => { cap = Math.min(cap, Math.sqrt(v * v + 2 * b * Math.max(0, d))); };
     for (let d = 5; d < 90; d += 5) near(d, bus.limAt(S.s + d) * 0.95);
     for (const [u, v] of bus.turns) if (v > S.s - 9) near(u - S.s - 2, 3.9);
-    for (const q of bus.sigs) { const [c] = bus.light(q), d = q.s - S.s; if (d > -0.1 && (c === 0 || (c === 1 && d > S.v * S.v / 3.8 + S.v * 0.25))) near(d - 1.2 - S.v * 0.35); }
+    for (const q of bus.sigs) {  // 서지 못할 만큼 가까우면 지나간다. 초록이라도 빨강이 되기 전에 못 지나갈 거리면 미리 줄인다
+      const [c, r] = bus.light(q), d = q.s - S.s, t = r + 3; if (d < -0.1 || (c && d < S.v * S.v / 3.8 + S.v * 0.25)) continue;
+      if (c < 2 || d > Math.min(S.v * t + t * t / 2, bus.limAt(S.s) * 0.9 * t)) near(d - 1.2 - S.v * 0.35);
+    }
     for (const c of B.cars) if (c.on && !c.free && c.d > 0 && c.s > S.s && Math.abs(c.lat - B.front) < 2.3) near(c.s - S.s - 4.3 - S.v * 0.6, c.v);
     near(left - S.v * 0.3);
     const q = cap - S.v, h = bus.hold; h.up = left > 0.5 && q > 0.25 && !(S.v < 0.3 && cap < 0.4); h.down = q < -0.1 || cap < 0.15 || left < 0.35;

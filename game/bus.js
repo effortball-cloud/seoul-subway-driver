@@ -367,7 +367,7 @@ export default function makeBus(g) {
     for (const c of B.cars) if (c.on && !c.free && Math.abs(c.s - (S.s - LEN / 2)) < LEN / 2 + 2.1 && Math.abs(c.lat - latBus(c.s)) < HALF + 0.85) {
       if (!S.pro && Math.abs(c.lat - latBus(c.s)) > 1) { c.lat += Math.sign(c.lat - latBus(c.s)) * dt * 3; continue; }  // 쉬운 운전은 버스가 스스로 옆 차로로 가므로 옆에서 닿은 것은 세지 않고 비켜 준다
       if (c.s > S.s - 1) { S.v = Math.min(S.v, c.v * 0.7); c.v = Math.max(c.v, S.v) + 1; c.s = Math.max(c.s, S.s + 2.3); } else c.lat += Math.sign(c.lat - latBus(c.s)) * dt * 3;
-      if (!S.pro && S.v < 2.5) continue;  // 쉬운 운전에서 천천히 가다 살짝 닿은 것은 봐준다
+      if (S.auto || (!S.pro && S.v < 2.5)) continue;  // 쉬운 운전에서 천천히 가다 살짝 닿은 것은 봐준다. 타고 가는 승객에게는 알리지 않는다
       S.rough = true; broke('hit', '다른 차와 부딪쳤습니다', 6, [c.s - S.s, c.lat, sideOf(c), latBus(c.s), c.v, S.v, c.j, nl(c.s)]);
     }
     // 신호와 제한속도
