@@ -66,7 +66,7 @@
   /* 버스: 노치 대신 핸들, 페달은 누르고 있는 동안만 */
   #steer { display: none; } body.bus #steer { display: flex; align-items: center; justify-content: center; gap: 14px; }
   body.bus #notches, body.bus #gauge, body.bus #nlim, body.bus #bHorn, body.bus #dL, body.bus .keys.rail, body:not(.bus) .keys.road, body.bus .mid p span:not(#score) { display: none; }
-  body.bus #hint { top: calc(112px + env(safe-area-inset-top)); }  /* 신호등을 가리지 않게 위로 */
+  body.bus #hint { top: calc(130px + env(safe-area-inset-top)); }  /* 신호등을 가리지 않게 위로 */
   @media (orientation: portrait) { body.bus .top:has(#miss:not([hidden]), #ev:not([hidden])) ~ #hint { top: calc(146px + env(safe-area-inset-top)); } }  /* 임무와 무정차 배지를 가리지 않게 */
   body.bus #lamps, body.bus #doors { display: flex; gap: 6px; } body.bus .rule { display: block; } body:not(.bus) .fare { display: none; } body.bus .mid p { justify-content: center; margin-top: 4px; }
   body.bus #doors { position: absolute; left: 16px; right: 16px; top: -78px; justify-content: center; } body.bus .spd { text-align: left; width: auto; min-width: 84px; } body.bus .spd b { font-size: 48px; }
@@ -151,7 +151,17 @@
   dt { color: var(--dim); } dd { text-align: right; font-weight: 700; }
   kbd { font: inherit; font-size: 12px; background: #2a3038; border-radius: 5px; padding: 2px 7px; color: var(--ink); }
   .go { width: 100%; margin-top: 22px; padding: 14px; font-size: 16px; font-weight: 800; background: var(--btn); border-color: var(--btn); color: #fff; }
-  #start { position: sticky; bottom: 0; margin-bottom: 14px; box-shadow: 0 14px 0 14px var(--panel); }  /* 메뉴가 길어도 늘 보이게 */
+  body #ride button[aria-pressed=true] { background: var(--btn) !important; }
+  #ride { display: none; } body.auto #ride { display: grid; gap: 6px; grid-column: 2 / 4; } #ride .lines { margin: 0; gap: 6px; } #ride button { padding: 12px 2px; }
+  @media (min-width: 561px) { body.auto #ride { grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: center; } }
+  body.auto :is(.mid, .btns, #bHorn, #doors, #bView, #bd, #bd ~ *) { display: none !important; }
+  #bView { pointer-events: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 44px; margin: -4px 0; padding: 0 12px 0 10px; background: #14171bcc; font-size: 13px; font-weight: 700; } #bView svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+  #bd { display: inline-block; margin-top: 2px; font-size: 13px; font-weight: 700; color: #e3e7eb; text-shadow: 0 1px 3px #000a; } #bd.now { padding: 2px 8px; margin-right: -4px; border-radius: 6px; background: var(--amber); color: #111; text-shadow: none; }
+  #notches { touch-action: none; cursor: grab; padding: 10px 0; margin: -10px 0; } #notches:active { cursor: grabbing; }
+  #lines u { grid-column: 2; margin-top: 4px; font-size: 12px; font-weight: 700; color: #e3e7eb; text-decoration: none; } #lines u::after { content: ""; display: block; height: 4px; margin-top: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--line) var(--w), #39414b var(--w)); } #lines button:has(u) { min-height: 86px; } #lines button { align-content: center; } #lines button:has(u) :is(.mark, i:last-child) { grid-row: 1 / 4; }
+  #end.ride :is(.grade, dl, #ePair) { display: none; } #end.ride .box { display: block; width: min(360px, 100%); } #eDrive, #bRide { font-size: 15px; font-weight: 800; } #eDrive { width: 100%; margin-top: 10px; padding: 13px; }
+  #go { display: flex; gap: 8px; margin-top: 22px; } #go button { flex: 1; margin: 0; padding: 14px 4px; white-space: nowrap; } #go .go { flex: 1.5; } #bRide:disabled { opacity: 0.5; }
+  #go { position: sticky; bottom: 0; margin-bottom: 14px; background: var(--panel); box-shadow: 0 14px 0 14px var(--panel); }  /* 메뉴가 길어도 늘 보이게 */
   .go:disabled { filter: grayscale(1) brightness(0.7); }
   .go:active { background: var(--btn); filter: brightness(0.85); }
   .pts { font-size: 48px; font-weight: 800; letter-spacing: -0.03em; margin-top: 10px; }
@@ -161,7 +171,7 @@
   @media (max-height: 520px) and (min-width: 600px) {  /* 눕힌 폰: 두 칸으로 놓아 시작 버튼까지 한눈에 */
     .box { padding: 14px 22px; scrollbar-width: none; }
     #menu { padding: 8px 20px; } #menu .box { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; } #menu .credit { grid-column: 1 / -1; } #about, #how, #menu .keys { display: none; }
-    #menu h1 { font-size: 22px; } #menu .tools, #resume, #today { margin-top: 9px; } #menu #resume { padding: 6px 14px; font-size: 13px; } #today { padding: 6px 12px 6px 8px; } #course { margin-top: 0; } #bLine { padding: 7px 10px 7px 8px; } #bLine b { font-size: 16px; } .two { padding: 7px 8px 8px; } .two label { position: absolute; clip-path: inset(50%); } .two select { padding: 8px 26px 8px 10px; } #mode, #sky { margin-top: 8px; } #mode button, #sky button { padding: 9px 2px; font-size: 14px; } #menu #best { margin-top: 6px; } #start { bottom: 8px; margin: 8px 0 0; padding: 12px; box-shadow: 0 8px 0 6px var(--panel); } #menu .credit { margin-top: 6px; }
+    #menu h1 { font-size: 22px; } #menu .tools, #resume, #today { margin-top: 9px; } #menu #resume { padding: 6px 14px; font-size: 13px; } #today { padding: 6px 12px 6px 8px; } #course { margin-top: 0; } #bLine { padding: 7px 10px 7px 8px; } #bLine b { font-size: 16px; } .two { padding: 7px 8px 8px; } .two label { position: absolute; clip-path: inset(50%); } .two select { padding: 8px 26px 8px 10px; } #mode, #sky { margin-top: 8px; } #mode button, #sky button { padding: 9px 2px; font-size: 14px; } #menu #best { margin-top: 6px; } #go { bottom: 8px; margin: 8px 0 0; box-shadow: 0 8px 0 6px var(--panel); } #go button { padding: 12px 4px; } #menu .credit { margin-top: 6px; }
     #picker { padding: 8px 20px; } #picker .box { width: min(720px, 100%); padding: 12px 20px 0; display: grid; grid-template-columns: 1fr 1fr auto; grid-template-rows: auto 1fr; gap: 0 12px; align-items: center; } #picker .head { display: contents; } #picker h1 { display: none; } #picker .ic { grid-column: 3; grid-row: 1; margin: 0; } #find { grid-column: 1; grid-row: 1; margin: 0; padding: 9px 12px; } #kind { grid-column: 2; grid-row: 1; margin: 0; } #lines { grid-column: 1 / -1; align-self: stretch; margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-content: start; } #lines h2, #lines > p { grid-column: 1 / -1; }
     #share .box { width: 560px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; } #share .box > * { grid-column: 1; } #share .qr { grid-column: 2; grid-row: 1 / 6; margin: 0; flex-direction: column; justify-content: center; text-align: center; } #share h1 { margin-top: 0; } #share .go { margin-top: 12px; }
     #gauge { width: 96px; height: 96px; margin: -4px auto -33px; } #hint { top: 14%; } .go { margin-top: 8px; } #dare { margin-top: 6px; padding: 3px 12px; } #dare:not([hidden]) + #best { display: none; }
@@ -171,10 +181,11 @@
     body.bus #lamps { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 330px; } body.bus #hint { top: calc(52px + env(safe-area-inset-top)); padding: 7px 14px; font-size: 14px; max-width: 330px; } body.bus #next { max-width: calc(50vw - 193px); font-size: 19px; line-height: 1.2; } body.bus #doors { top: -70px; } body.bus #doors.run { left: calc(16px + env(safe-area-inset-left)); justify-content: flex-start; }
     #menu .sub { margin-top: 0; padding: 8px; } #menu .credit { margin-top: 0; } .credit br { display: none; }
   }
+  @media (max-width: 345px) { .dash { gap: 8px; padding-left: 10px; padding-right: 10px; } body.pro #gauge, body.pro .spd { width: 92px; } body.pro #gauge { height: 92px; margin-bottom: -31px; } .mid { min-width: 0; } #lamps span { padding-left: 6px; padding-right: 6px; } }
   @media (max-width: 560px) {
     .dash { grid-template-columns: 1fr auto; }
     .mid { grid-column: 1 / -1; grid-row: 1; }
-    .btns button { width: 58px; height: 58px; }
+    .btns button { width: 58px; height: 58px; } body.auto #ride { grid-column: 1 / -1; grid-row: 1; } #bView span { display: none; } #bView { width: 44px; padding: 0; justify-content: center; }
   }
 </style>
 </head>
@@ -182,8 +193,8 @@
 <canvas id="view"></canvas>
 
 <div class="top">
-  <div><div class="topl"><button id="bPause" aria-label="운행 멈춤">❚❚</button><span class="badge num" id="way">-</span></div><small data-bus="다음 정류장">다음 역</small><b id="next">-</b><span id="miss" class="num" hidden></span><span id="ev" class="num" hidden></span></div>
-  <div class="r"><small>정차 위치까지</small><b id="dist" class="num">-</b><small>남은 시간</small><b id="time" class="num">-</b></div>
+  <div><div class="topl"><button id="bPause" aria-label="운행 멈춤">❚❚</button><button id="bView" aria-label="시점 바꾸기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>운전석</span></button><span class="badge num" id="way">-</span></div><small data-bus="다음 정류장">다음 역</small><b id="next">-</b><span id="miss" class="num" hidden></span><span id="ev" class="num" hidden></span></div>
+  <div class="r"><small>정차 위치까지</small><b id="dist" class="num">-</b><span id="bd" class="num"></span><small>남은 시간</small><b id="time" class="num">-</b></div>
 </div>
 
 <div id="hint" hidden></div>
@@ -200,6 +211,10 @@
     <button id="bDown"><span>▼</span><i data-bus="브레이크">제동</i></button>
     <button id="bUp"><span>▲</span>가속</button>
     <button id="bEb" class="ebb"><span>■</span><i data-bus="급제동">비상</i></button>
+  </div>
+  <div id="ride">
+    <div id="views" class="lines" role="group" aria-label="시점"><button data-v="cab">운전석</button><button data-v="seat">객실</button><button data-v="out">바깥</button></div>
+    <div id="rates" class="lines num" role="group" aria-label="빠르기"><button data-r="1">1배</button><button data-r="2">2배</button><button data-r="4">4배</button></div>
   </div>
   <button id="bHorn" class="pro">경적</button>
   <div id="doors" class="pro" hidden><button id="dL">◀ 왼쪽 문 열기</button><button id="dR" data-bus="문 열기">오른쪽 문 열기 ▶</button></div>
@@ -230,15 +245,17 @@
       <dt id="kSteer"></dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
       <dt>급제동</dt><dd><kbd>Space</kbd></dd>
       <dt>문 열기</dt><dd><kbd>Enter</kbd></dd>
+      <dt>시점 바꾸기</dt><dd><kbd>V</kbd></dd>
     </dl>
     <dl class="keys rail">
       <dt>가속 쪽 한 칸</dt><dd><kbd>↑</kbd> <kbd>W</kbd></dd>
       <dt>제동 쪽 한 칸</dt><dd><kbd>↓</kbd> <kbd>S</kbd></dd>
       <dt>비상 제동</dt><dd><kbd>Space</kbd></dd>
+      <dt>시점 바꾸기</dt><dd><kbd>V</kbd></dd>
       <dt class="pro">경적</dt><dd class="pro"><kbd>H</kbd></dd>
       <dt class="pro">출입문 열기</dt><dd class="pro"><kbd>←</kbd> <kbd>→</kbd></dd>
     </dl>
-    <button id="start" class="go" disabled>불러오는 중</button>
+    <div id="go"><button id="bRide" disabled>타고 가기</button><button id="start" class="go" disabled>불러오는 중</button></div>
    </div>
     <p class="credit">지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
   </div>
@@ -267,6 +284,7 @@
   <div class="box">
     <span class="badge" id="eName">-</span>
     <div class="grade" id="eGrade">-</div>
+    <p id="eRide" hidden>도착했습니다</p>
     <p id="eOver" hidden><span data-bus="정류장">역</span>을 세 번 지나쳐 운행이 끝났습니다</p>
     <dl>
       <dt>총점</dt><dd id="eTotal" class="num">-</dd>
@@ -281,6 +299,7 @@
       <dt>이 코스 최고 기록</dt><dd id="eBest" class="num">-</dd>
     </dl>
     <button id="again" class="go">다시 운행</button>
+    <button id="eDrive" hidden>이 구간 직접 운전</button>
     <div class="pair" id="ePair"><button id="bCard">운행 카드 공유</button><button id="bLink">친구에게 도전</button></div>
     <button id="home" class="sub">로비로 나가기</button>
   </div>

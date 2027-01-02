@@ -243,8 +243,8 @@ export default function makeBus(g) {
   function drawCars() {
     const many = [0, 0, 0, 0], dots = [], dark = g.tod.night > 0.02; beam.count = 0;
     const put = (x, z, h, t, n) => {
-      const m = fleet[t], k = many[t]++; O.position.set(x, 0, z); O.rotation.y = -h; O.updateMatrix(); m.setMatrixAt(k, O.matrix);
-      if (dark) { const sx = Math.sin(h), sz = -Math.cos(h), front = (B.x - x) * sx + (B.z - z) * sz > 0, [d, w, y] = [[front ? 2.3 : 2.35, 0.63, front ? 0.66 : 0.8], [front ? 2.3 : 2.35, 0.63, front ? 0.66 : 0.8], [2.46, 0.7, 0.74], [5.52, 0.95, 0.85]][t], e = front ? d : -d; for (const q of [-w, w]) dots.push([x + sx * e - sz * q, y, z + sz * e + sx * q, front ? 1.5 : 0.8, front ? 0xfff2d8 : 0xff2a18]); beam.setMatrixAt(beam.count++, O.matrix); }  // 이쪽을 보는 등만 m.setColorAt(k, t === 3 ? BUSES[n % 2] : t === 2 ? PORTER[n % 3] : TINT[n * 5 % HUE.length]);
+      const m = fleet[t], k = many[t]++; O.position.set(x, 0, z); O.rotation.y = -h; O.updateMatrix(); m.setMatrixAt(k, O.matrix); m.setColorAt(k, t === 3 ? BUSES[n % 2] : t === 2 ? PORTER[n % 3] : TINT[n * 5 % HUE.length]);
+      if (dark) { const sx = Math.sin(h), sz = -Math.cos(h), front = (B.x - x) * sx + (B.z - z) * sz > 0, [d, w, y] = [[front ? 2.3 : 2.35, 0.63, front ? 0.66 : 0.8], [front ? 2.3 : 2.35, 0.63, front ? 0.66 : 0.8], [2.46, 0.7, 0.74], [5.52, 0.95, 0.85]][t], e = front ? d : -d; for (const q of [-w, w]) dots.push([x + sx * e - sz * q, y, z + sz * e + sx * q, front ? 1.5 : 0.8, front ? 0xfff2d8 : 0xff2a18]); beam.setMatrixAt(beam.count++, O.matrix); }  // 이쪽을 보는 등만
     };
     for (const c of B.cars) if (c.on) { const t = typeOf(c); if (c.free) put(c.free.x, c.free.z, c.free.h, t, c.k); else { const p = pt(c.s, c.lat); put(p.x, p.z, p.h + (c.d > 0 ? 0 : Math.PI), t, c.k); } }
     const q = sigs.find(q => q.kind === 0 && q.b - q.a > 9 && q.s > S.s - 5 && light(q)[0] === 0);  // 우리가 빨간불이면 가로지르는 차가 지나간다
@@ -397,7 +397,8 @@ export default function makeBus(g) {
     for (let s = 1; s <= L; s++) { const w = Math.min(v[s], Math.sqrt(u * u + 2 * 0.95 * Math.min(1, 8 / Math.max(u, 0.1)))); t += 2 / Math.max(0.5, u + w); u = w; }
     return t + 5 * sigs.filter(q => q.s > 0 && q.s < L).length;
   }
-  const begin = () => { queue(); S.t = B.lost; B.lost = 0; B.red = null; S.ref = Math.ceil(pace() * (S.ev === 'fast' ? 1.12 : 1.25) + 10); flash(S.ev ? EV[S.ev][1] : S.k ? '' : S.pro ? '누르는 쪽으로 움직이고 놓으면 차로에 맞춰 섭니다' : '핸들은 스스로 돕니다. 가속과 브레이크를 누르고 계세요', S.ev || !S.k ? 6000 : 0); };
+  const reach = () => S.v * S.v / 2 / (SOFT * 0.8 * (S.ev === 'rain' ? GRIP : 1)) + S.v * 0.5;  // 보통 제동의 8할로 멈추는 거리(m)
+  const begin = () => { queue(); S.t = B.lost; B.lost = 0; B.red = null; S.ref = Math.ceil(pace() * (S.ev === 'fast' ? 1.12 : 1.25) + 10); flash(S.auto ? '' : S.ev ? EV[S.ev][1] : S.k ? '' : S.pro ? '누르는 쪽으로 움직이고 놓으면 차로에 맞춰 섭니다' : '핸들은 스스로 돕니다. 가속과 브레이크를 누르고 계세요', S.ev || !S.k ? 6000 : 0); };
   const events = (i, seg) => [seg.dist >= 420 && 'slow', 'fast', 'rain', g.geo.turn.some(([a, b]) => a > g.geo.at[i] + 20 && b < g.geo.at[i + 1] - 10) && 'soft'];
   const notice = () => [`${g.line.id}/now-${S.i + 1}`, S.i + 2 < g.st.length ? `${g.line.id}/next-${S.i + 2}` : '3217/final'];
 
@@ -420,10 +421,12 @@ export default function makeBus(g) {
     text('pBrk', B.gap < 3 && B.gap > -1 ? `연석 ${Math.max(0, B.gap).toFixed(1)} m` : '연석 멀리');
     $('doors').hidden = S.phase !== 'open' && !late; $('doors').classList.toggle('run', late); text('dR', late ? '기다리지 않고 출발' : '문 열기'); $('hw').setAttribute('transform', `rotate(${(B.steer / LOCK * 420).toFixed(1)})`);
     const t = nextTurn(), d = t && t[0] - S.s, short = S.phase === 'run' && S.v < 0.02 && S.moved && left < 40;
-    const msg = late ? `손님이 뛰어옵니다. 기다리면 ${Math.max(1, Math.ceil(due()))}초 뒤에 탑니다` : S.phase === 'doors' ? now < g.flashUntil ? g.flashText : '문이 닫히는 중입니다' : S.phase === 'open' ? now < g.flashUntil ? g.flashText : Math.abs(S.err) > 1 || B.gap > 0.6 ? '문을 열거나 다시 움직여 자리를 맞추세요' : '문을 여세요'
+    const bd = reach(); text('bd', `제동 거리 ${Math.round(bd)} m`); const due1 = S.phase === 'run' && S.v > 3 && left > 0 && left < bd + S.v; $('bd').classList.toggle('now', due1);
+    const msg = S.auto ? now < g.flashUntil ? g.flashText : '' : late ? `손님이 뛰어옵니다. 기다리면 ${Math.max(1, Math.ceil(due()))}초 뒤에 탑니다` : S.phase === 'doors' ? now < g.flashUntil ? g.flashText : '문이 닫히는 중입니다' : S.phase === 'open' ? now < g.flashUntil ? g.flashText : Math.abs(S.err) > 1 || B.gap > 0.6 ? '문을 열거나 다시 움직여 자리를 맞추세요' : '문을 여세요'
       : B.hush > 0 ? S.pro ? '옆에 차가 있습니다' : '옆 차가 지나가면 차로를 옮깁니다' : B.wait ? '신호를 기다립니다. 이 시간은 재지 않습니다' : short && left >= REACH ? `정류장까지 ${left.toFixed(1)} m 남았습니다` : short && S.pro && B.gap >= 3 ? '차로가 멀어 문을 못 엽니다. 다음 정류장으로 가세요' : left <= -REACH && S.phase === 'run' ? '정류장을 지나쳤습니다. 계속 가세요'
       : S.pro && t && d < 9 ? `${t[2] ? '왼쪽' : '오른쪽'}을 누르고 있으면 돕니다` : now < g.flashUntil && g.flashText ? g.flashText : S.phase === 'run' && !S.moved && !hold.up ? '가속(↑)을 누르고 있으면 출발합니다' : k === 0 && near && S.v * S.v / 2 / 1.4 > q.s - S.s - 14 && S.v > 1 ? '빨간불입니다. 정지선 앞에 세우세요'
       : S.pro && Math.abs(B.side) > 1.7 && S.v > 1 && !B.dir ? `안내선이 ${B.side < 0 ? '오른쪽' : '왼쪽'} 차로에 있습니다`
+      : due1 && !S.pro && !hold.down ? '이제 브레이크를 누르세요'
       : d > 0 && d < 110 && S.v > 1 ? `${Math.ceil(d / 10) * 10} m 앞 ${t[2] ? '좌회전' : '우회전'}${S.v > 6 ? '. 20 km/h 아래로 줄이세요' : ''}` : '';
     $('hint').hidden = !msg; text('hint', msg); const run = S.phase === 'run'; $('sL').classList.toggle('on', run && B.blink < 0); $('sR').classList.toggle('on', run && B.blink > 0);
   }
@@ -449,6 +452,6 @@ export default function makeBus(g) {
     }
     hold[key] = on; if (on && key === 'up') resume();
   };
-  const api = { B, EV, hold, build, step, draw, hud, drive, begin, events, notice, door, score, good, alight, runner, hide, reset, shift, press, light, get sigs() { return sigs; }, get turns() { return turns; }, get xs() { return xs; }, limAt, edge, rt, lf, outer, locate, body, central, pace };
+  const api = { B, EV, hold, build, step, draw, hud, drive, begin, events, notice, door, score, good, alight, runner, hide, reset, shift, press, light, get sigs() { return sigs; }, get turns() { return turns; }, get xs() { return xs; }, limAt, edge, rt, lf, outer, locate, body, central, pace, coach: KIND[3], inside: on => { cab.visible = on; } };
   return api;
 }
